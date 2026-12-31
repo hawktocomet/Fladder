@@ -1,0 +1,40 @@
+name: Publish Fladder Lite preview APK
+
+on:
+  push:
+    branches: [handheld-release]
+    paths:
+      - '.github/workflows/publish-handheld-preview.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Retrieve the successful handheld build
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 52904698017
+          name: Fladder-Lite-Android-arm64
+          path: release-files
+      - name: Verify APK checksum
+        working-directory: release-files
+        run: sha256sum -c SHA256SUMS
+      - name: Publish directly downloadable APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create handheld-preview-1 \
+            --target 7edb94098442f0ad3e9be5eff8145498378ac52b \
+            --title "Fladder Lite v0.12.1 — Handheld Preview 1" \
+            --prerelease \
+            --notes "ARM64 Android APK built from the handheld-lite branch on Fladder v0.12.1. Library-first interface, native player default, controller improvements, and retained offline downloads. Flutter analysis and 14 automated tests passed. Physical Retroid testing is still pending. Preview uses CI debug signing and installs separately from original Fladder; future previews may require reinstalling." \
+            release-files/Fladder-Lite-arm64.apk release-files/SHA256SUMS
