@@ -23,7 +23,8 @@ import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/widgets/shared/button_group.dart';
 
 class LibraryFilterChips extends ConsumerStatefulWidget {
-  const LibraryFilterChips({super.key});
+  final bool scoped;
+  const LibraryFilterChips({this.scoped = false, super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _LibraryFilterChipsState();
@@ -45,14 +46,14 @@ class _LibraryFilterChipsState extends ConsumerState<LibraryFilterChips> {
     );
 
     final chips = [
-      if (seerrAuthenticated)
+      if (!widget.scoped && seerrAuthenticated)
         ExpressiveButton(
           isSelected: true,
           icon: const Icon(IconsaxPlusBold.discover),
           label: Text(context.localized.discover),
           onPressed: () => context.pushRoute(SeerrSearchRoute(mode: SeerrSearchMode.search)),
         ),
-      if (librarySearchResults.folderOverwrite.isEmpty)
+      if (!widget.scoped && librarySearchResults.folderOverwrite.isEmpty)
         CategoryChip(
           label: Text(context.localized.library(2)),
           items: librarySearchResults.views.sortByKey((value) => value.name),

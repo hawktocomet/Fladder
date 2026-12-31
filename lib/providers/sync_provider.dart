@@ -260,6 +260,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     super.dispose();
   }
 
+  /// The local DB contains both downloadable containers and actual media files.
+  Stream<List<SyncedItem>> watchAllSyncedItems() => _db.getAllItems.watch();
+
   Future<void> refresh() async => state = state.copyWith(items: _rootSyncItems(await _db.getAllItems.get()));
 
   Future<List<SyncedItem>> getNestedChildren(SyncedItem? item) async {

@@ -16,7 +16,9 @@ import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
+import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/library_search_provider.dart';
+import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/collections/add_to_collection.dart';
@@ -30,7 +32,6 @@ import 'package:fladder/screens/playlists/add_to_playlists.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/debouncer.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -87,55 +88,119 @@ class LibrarySearchScreen extends ConsumerStatefulWidget {
 }
 
 class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
-  final Debouncer debouncer = Debouncer(const Duration(seconds: 1));
   final GlobalKey<RefreshIndicatorState> refreshKey = GlobalKey<RefreshIndicatorState>();
   final ScrollController scrollController = ScrollController();
-  late double lastScale = 0;
+  bool initialLoadComplete = false;
 
-  bool loadOnStart = false;
-
-  Key get uniqueKey => Key(widget.parentId?.join(',').toString() ?? "EmptySearch");
+  Key get uniqueKey => Key(browseView != null
+      ? 'browse:${widget.parentId!.single}'
+      : widget.parentId?.join(',') ?? "EmptySearch");
   StateNotifierProvider<LibrarySearchNotifier, LibrarySearchModel> get providerKey => librarySearchProvider(uniqueKey);
   LibrarySearchNotifier get libraryProvider => ref.read(librarySearchProvider(uniqueKey).notifier);
+
+  LibraryFilterModel? incomingFilter() {
+    if (widget.favourites != null ||
+        widget.sortOrder != null ||
+        widget.sortingOptions != null ||
+        widget.types != null ||
+        widget.genres != null ||
+        widget.itemFilters != null ||
+        widget.studios != null ||
+        widget.years != null ||
+        widget.tags != null ||
+        widget.recursive != null ||
+        widget.query != null) {
+      final defaultFilter = const LibraryFilterModel();
+
+      return defaultFilter.copyWith(
+        searchQuery: widget.query ?? "",
+        favourites: widget.favourites,
+        sortOrder: widget.sortOrder ?? defaultFilter.sortOrder,
+        sortingOption: widget.sortingOptions ?? defaultFilter.sortingOption,
+        types: widget.types ?? {},
+        genres: widget.genres ?? {},
+        itemFilters: widget.itemFilters ?? {},
+        studios: widget.studios ?? {},
+        years: widget.years ?? {},
+        tags: widget.tags ?? {},
+        recursive: widget.recursive,
+        isDefault: widget.isDefault ?? false,
+      );
+    } else {
+      return null;
+    }
+  }
+
+  ViewModel? get browseView {
+    if (widget.parentId?.length != 1 || incomingFilter() != null) return null;
+    final id = widget.parentId!.single;
+    return ref.read(viewsProvider).views.where((view) => view.id == id).firstOrNull;
+  }
+
+  Future<void> reloadLibrary() async {
+    if (!mounted || !libraryProvider.mounted || libraryProvider.loading) return;
+    final view = browseView;
+    if (view != null) {
+      await libraryProvider.initBrowse(view);
+    } else {
+      await libraryProvider.initRefresh(parentIds: widget.parentId ?? [], filters: incomingFilter());
+    }
+  }
 
   @override
   void didUpdateWidget(covariant LibrarySearchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (kIsWeb && ref.read(librarySearchProvider(uniqueKey)).posters.isEmpty) {
-      initLibrary();
+      WidgetsBinding.instance.addPostFrameCallback((_) => initLibrary());
     }
   }
 
   @override
   void initState() {
     super.initState();
+    scrollController.addListener(scrollPosition);
     WidgetsBinding.instance.addPostFrameCallback((value) {
       initLibrary();
     });
   }
 
   Future<void> initLibrary() async {
-    await refreshKey.currentState?.show();
+    if (!mounted) return;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge, overlays: []);
-    scrollController.addListener(() {
-      scrollPosition();
-    });
+    try {
+      // Loading data must not depend on the refresh indicator being attached.
+      await reloadLibrary();
+    } finally {
+      if (mounted) setState(() => initialLoadComplete = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    scrollController.removeListener(scrollPosition);
+    scrollController.dispose();
+    super.dispose();
   }
 
   void scrollPosition() {
+    if (!mounted || !scrollController.hasClients) return;
     if (scrollController.position.pixels > scrollController.position.maxScrollExtent * 0.65) {
       libraryProvider.loadMore();
     }
   }
 
   Future<void> refreshSearch() async {
-    await refreshKey.currentState?.show();
-    scrollController.jumpTo(0);
+    if (!mounted) return;
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    await reloadLibrary();
+    if (mounted && scrollController.hasClients) scrollController.jumpTo(0);
   }
 
   @override
   Widget build(BuildContext context) {
     final isEmptySearchScreen = widget.parentId == null && widget.favourites == null;
+    final openLibrary = browseView;
     final librarySearchResults = ref.watch(providerKey);
     final postersList = librarySearchResults.posters.hideEmptyChildren(librarySearchResults.filters.hideEmptyShows);
     final libraryViewType = ref.watch(libraryViewTypeProvider);
@@ -145,7 +210,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
     final toolbarHeight = 55.0;
 
     ref.listen(providerKey, (previous, next) {
-      if (previous?.shouldRefresh(next) == true) {
+      if (!next.loading && previous?.shouldRefresh(next) == true) {
         refreshSearch();
       }
     });
@@ -482,38 +547,6 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
       }
     }
 
-    LibraryFilterModel? incomingFilter() {
-      if (widget.favourites != null ||
-          widget.sortOrder != null ||
-          widget.sortingOptions != null ||
-          widget.types != null ||
-          widget.genres != null ||
-          widget.itemFilters != null ||
-          widget.studios != null ||
-          widget.years != null ||
-          widget.tags != null ||
-          widget.recursive != null ||
-          widget.query != null) {
-        final defaultFilter = const LibraryFilterModel();
-
-        return defaultFilter.copyWith(
-          searchQuery: widget.query ?? "",
-          favourites: widget.favourites,
-          sortOrder: widget.sortOrder ?? defaultFilter.sortOrder,
-          sortingOption: widget.sortingOptions ?? defaultFilter.sortingOption,
-          types: widget.types ?? {},
-          genres: widget.genres ?? {},
-          itemFilters: widget.itemFilters ?? {},
-          studios: widget.studios ?? {},
-          years: widget.years ?? {},
-          tags: widget.tags ?? {},
-          recursive: widget.recursive,
-          isDefault: widget.isDefault ?? false,
-        );
-      } else {
-        return null;
-      }
-    }
 
     return MediaQuery(
       data: mediaQuery.copyWith(
@@ -534,7 +567,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
             extendBody: true,
             backgroundColor: Colors.transparent,
             extendBodyBehindAppBar: true,
-            bottomNavigationBar: AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
+            bottomNavigationBar: (openLibrary == null || librarySearchResults.selecteMode) &&
+                    AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
                 ? HideOnScroll(
                     controller: scrollController,
                     visibleBuilder: (visible) => BottomMenuBar(
@@ -559,12 +593,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                   refreshKey: refreshKey,
                   autoFocus: false,
                   contextRefresh: false,
-                  onRefresh: () async {
-                    final filter = incomingFilter();
-                    if (libraryProvider.mounted) {
-                      return libraryProvider.initRefresh(parentIds: widget.parentId ?? [], filters: filter);
-                    }
-                  },
+                  onRefresh: reloadLibrary,
                   refreshOnStart: false,
                   child: (context) {
                     return CustomScrollView(
@@ -613,6 +642,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                       : const Offset(0, -1),
                                   child: LibraryAppBar(
                                     toolbarHeight: toolbarHeight,
+                                    browseTitle: openLibrary?.name,
                                     menuActions: menuActions,
                                     librarySearchResults: librarySearchResults,
                                     quickActions: generateQuickActions(true),
@@ -644,7 +674,26 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                             ),
                           )
                         else
-                          SliverFillRemaining(child: Center(child: Text(context.localized.noItemsToShow))),
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: !initialLoadComplete || librarySearchResults.loading
+                                  ? const CircularProgressIndicator()
+                                  : openLibrary != null && libraryProvider.browseFailed
+                                      ? Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(context.localized.somethingWentWrong),
+                                            FilledButton.icon(
+                                              onPressed: reloadLibrary,
+                                              icon: const Icon(IconsaxPlusLinear.refresh),
+                                              label: Text(context.localized.forceRefresh),
+                                            ),
+                                          ],
+                                        )
+                                      : Text(context.localized.noItemsToShow),
+                            ),
+                          ),
                         SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).height * 0.20)),
                       ],
                     );
@@ -661,6 +710,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
 
 class LibraryAppBar extends ConsumerStatefulWidget {
   final double toolbarHeight;
+  final String? browseTitle;
   final List<ItemAction> menuActions;
   final LibrarySearchModel librarySearchResults;
   final List<ItemAction> quickActions;
@@ -672,6 +722,7 @@ class LibraryAppBar extends ConsumerStatefulWidget {
 
   const LibraryAppBar({
     required this.toolbarHeight,
+    this.browseTitle,
     required this.menuActions,
     required this.librarySearchResults,
     this.quickActions = const [],
@@ -689,6 +740,7 @@ class LibraryAppBar extends ConsumerStatefulWidget {
 
 class _LibraryAppBarState extends ConsumerState<LibraryAppBar> {
   bool showFilters = false;
+  bool showSearch = false;
 
   @override
   Widget build(BuildContext context) {
@@ -700,6 +752,7 @@ class _LibraryAppBarState extends ConsumerState<LibraryAppBar> {
     final uniqueKey = widget.uniqueKey;
     final libraryProvider = widget.libraryProvider;
     final scrollController = widget.scrollController;
+    final isBrowse = widget.browseTitle != null;
     return Padding(
       padding: EdgeInsets.only(
         top: MediaQuery.paddingOf(context).top,
@@ -724,26 +777,46 @@ class _LibraryAppBarState extends ConsumerState<LibraryAppBar> {
                         ),
                       ),
                     ),
-                  Expanded(
-                    child: PositionRoundedClip(
-                      child: SuggestionSearchBar(
-                        autoFocus: isEmptySearchScreen,
-                        key: uniqueKey,
-                        title: librarySearchResults.searchBarTitle(context),
-                        debounceDuration: const Duration(seconds: 1),
-                        onItem: (value) async {
-                          await value.navigateTo(context);
-                          refreshKey.currentState?.show();
-                        },
-                        onSubmited: (value) async {
-                          if (librarySearchResults.filters.searchQuery != value) {
-                            libraryProvider.setSearch(value);
+                  if (isBrowse && !showSearch)
+                    Expanded(
+                      child: Text(
+                        widget.browseTitle!,
+                        style: Theme.of(context).textTheme.titleLarge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: PositionRoundedClip(
+                        child: SuggestionSearchBar(
+                          autoFocus: isEmptySearchScreen || (isBrowse && showSearch),
+                          key: uniqueKey,
+                          title: librarySearchResults.searchBarTitle(context),
+                          debounceDuration: const Duration(seconds: 1),
+                          onItem: (value) async {
+                            await value.navigateTo(context);
                             refreshKey.currentState?.show();
-                          }
-                        },
+                          },
+                          onSubmited: (value) async {
+                            if (librarySearchResults.filters.searchQuery != value) {
+                              libraryProvider.setSearch(value);
+                            }
+                          },
+                        ),
                       ),
                     ),
-                  ),
+                  if (isBrowse)
+                    IconButton(
+                      tooltip: context.localized.search,
+                      icon: Icon(showSearch ? IconsaxPlusLinear.close_circle : IconsaxPlusLinear.search_normal_1),
+                      onPressed: () {
+                        if (showSearch && librarySearchResults.filters.searchQuery.isNotEmpty) {
+                          libraryProvider.setSearch('');
+                        }
+                        setState(() => showSearch = !showSearch);
+                      },
+                    ),
                   SizedBox.square(
                     dimension: toolbarHeight,
                     child: PositionRoundedClip(
@@ -803,9 +876,12 @@ class _LibraryAppBarState extends ConsumerState<LibraryAppBar> {
                     tooltip: context.localized.filter(2),
                     icon: const Icon(IconsaxPlusLinear.filter),
                     isSelected: showFilters,
-                    onPressed: () => setState(() => showFilters = !showFilters),
+                    onPressed: () {
+                      setState(() => showFilters = !showFilters);
+                      if (showFilters && isBrowse) libraryProvider.loadBrowseFilters();
+                    },
                   ),
-                  if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
+                  if (!isBrowse && AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
                     SizedBox.square(
                       dimension: toolbarHeight,
                       child: const PositionRoundedClip(child: SettingsUserIcon()),
@@ -842,7 +918,7 @@ class _LibraryAppBarState extends ConsumerState<LibraryAppBar> {
                     padding: const EdgeInsets.symmetric(vertical: 8)
                         .add(EdgeInsets.only(right: AdaptiveLayout.adaptivePadding(context).right)),
                     scrollDirection: Axis.horizontal,
-                    child: LibraryFilterChips(key: uniqueKey),
+                    child: LibraryFilterChips(key: uniqueKey, scoped: isBrowse),
                   ),
                 ),
               ],

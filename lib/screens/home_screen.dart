@@ -6,15 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/settings/client_settings_model.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/global_hotkeys.dart';
 import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/widgets/keyboard/slide_in_keyboard.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/navigation_scaffold.dart';
 
@@ -72,23 +70,16 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canDownload = ref.watch(showSyncButtonProviderProvider);
+    final offline = ref.watch(offlineStateProvider);
     final destinations = [
       DestinationModel(
-        label: context.localized.library(1),
-        icon: Icon(HomeTabs.library.icon),
+        label: offline ? '${context.localized.offline} ${context.localized.library(1)}' : context.localized.library(1),
+        icon: Icon(offline ? HomeTabs.sync.icon : HomeTabs.library.icon),
         selectedIcon: Icon(HomeTabs.library.selectedIcon),
         route: const LibraryRoute(),
         action: () => HomeTabs.library.navigate(context),
-        floatingActionButton: AdaptiveFab(
-          context: context,
-          title: context.localized.search,
-          key: Key(HomeTabs.library.name.capitalize()),
-          onPressed: () => context.router.navigate(LibrarySearchRoute()),
-          child: const Icon(IconsaxPlusLinear.search_status),
-        ),
       ),
-      if (canDownload && !kIsWeb)
+      if (!offline && !kIsWeb)
         DestinationModel(
           label: context.localized.downloadsTitle,
           icon: Icon(HomeTabs.sync.icon),
@@ -107,7 +98,7 @@ class HomeScreen extends ConsumerWidget {
     ];
     return NotificationManagerInitializer(
       child: GlobalHotkeys(
-        enabledHotkeys: GlobalHotKeys.values.toSet(),
+        enabledHotkeys: GlobalHotKeys.values.where((key) => !offline || key != GlobalHotKeys.search).toSet(),
         child: HeroControllerScope(
           controller: HeroController(),
           child: AutoRouter(

@@ -64,6 +64,94 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   bool get loading => state.loading;
 
+  ViewModel? _browseView;
+  bool browseFailed = false;
+
+  // A real library is already known from the Library screen. Do not re-discover
+  // it through the search API or wait for facets/saved filters before showing items.
+  Future<void> initBrowse(ViewModel view) async {
+    if (!mounted || loading) return;
+    loading = true;
+    browseFailed = false;
+    if (_browseView?.id != view.id) {
+      _browseView = view;
+      state = const LibrarySearchModel(
+        loading: true,
+        filters: LibraryFilterModel(hideEmptyShows: false),
+      ).copyWith(views: {view: true});
+      wasInitialized = true;
+      loadedFilters = false;
+    } else {
+      state = state.resetLazyLoad();
+    }
+    await loadMore(init: true);
+  }
+
+  Future<void> _loadBrowsePage(ViewModel view) async {
+    loading = true;
+    final startIndex = state.lastIndices[view.id] ?? 0;
+    final filters = state.filters;
+    final search = filters.searchQuery.trim();
+    // Omit empty filters entirely; a normal browse requests only this parent's
+    // immediate children, including folders and leaf items with zero children.
+    List<T>? nonEmpty<T>(List<T> values) => values.isEmpty ? null : values;
+    try {
+      final response = await api.itemsGet(
+        parentId: view.id,
+        startIndex: startIndex,
+        limit: pageSize,
+        searchTerm: search.isEmpty ? null : search,
+        recursive: search.isNotEmpty || filters.recursive == true,
+        sortBy: filters.sortingOption.toSortBy,
+        sortOrder: [filters.sortOrder.sortOrder],
+        genres: nonEmpty(filters.genres.included),
+        tags: nonEmpty(filters.tags.included),
+        years: nonEmpty(filters.years.included),
+        officialRatings: nonEmpty(filters.officialRatings.included),
+        studioIds: nonEmpty(filters.studios.included.map((studio) => studio.id).toList()),
+        includeItemTypes: nonEmpty(filters.types.included.expand((type) => type.dtoKind).toList()),
+        filters: nonEmpty(filters.itemFilters.included),
+        isFavorite: filters.favourites,
+        collapseBoxSetItems: false,
+        enableTotalRecordCount: true,
+        fields: [
+          ItemFields.parentid,
+          ItemFields.primaryimageaspectratio,
+          ItemFields.childcount,
+          ItemFields.genres,
+          ItemFields.tags,
+          ItemFields.datecreated,
+          ItemFields.datelastmediaadded,
+          ItemFields.overview,
+          ItemFields.originaltitle,
+          ItemFields.customrating,
+        ],
+      );
+      if (!mounted) return;
+      final page = response.body;
+      if (!response.isSuccessful || page == null) {
+        throw StateError('Library request failed: ${response.statusCode}');
+      }
+      final nextIndex = startIndex + page.items.length;
+      // An empty page terminates pagination even if the server's count is stale.
+      final total = page.items.isEmpty
+          ? nextIndex
+          : page.totalRecordCount ?? (page.items.length < pageSize ? nextIndex : nextIndex + 1);
+      browseFailed = false;
+      state = state.copyWith(
+        posters: startIndex == 0 ? page.items : [...state.posters, ...page.items],
+        lastIndices: {view.id: nextIndex},
+        libraryItemCounts: {view.id: total < nextIndex ? nextIndex : total},
+      );
+    } catch (error) {
+      if (!mounted) return;
+      browseFailed = true;
+      log('Unable to browse library ${view.id}: $error');
+    } finally {
+      if (mounted) loading = false;
+    }
+  }
+
   Future<void> initRefresh({
     required List<String> parentIds,
     LibraryFilterModel? filters,
@@ -112,6 +200,12 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   Future<void> loadMore({bool? init}) async {
     if (!mounted || (loading && init != true) || state.allDoneFetching) return;
+    final browseView = _browseView;
+    if (browseView != null) {
+      if (browseFailed && init != true) return;
+      await _loadBrowsePage(browseView);
+      return;
+    }
     loading = true;
 
     final newLastIndices = Map<String, int>.from(state.lastIndices);
@@ -247,6 +341,16 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     );
   }
 
+  Future<void> loadBrowseFilters() async {
+    if (_browseView == null || loadedFilters) return;
+    try {
+      await loadFilters(state.filters);
+    } catch (error) {
+      loadedFilters = false;
+      log('Unable to load optional library filters: $error');
+    }
+  }
+
   Future<void> loadFilters(LibraryFilterModel filters) async {
     if (loadedFilters == true) return;
     loadedFilters = true;
@@ -273,6 +377,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final studiosRaw = await studiosFuture;
     final genresRaw = await genresFuture;
     final yearsRaw = await yearsFuture;
+    if (!mounted) return;
 
     final studios = studiosRaw.expand((element) => element).toSet().toList();
     final genres = genresRaw.expand((element) => element).toSet().toList();
@@ -475,7 +580,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   void clearAllFilters() {
     state = state.copyWith(
-      filters: state.filters.clear(),
+      filters: state.filters.clear().copyWith(hideEmptyShows: _browseView == null),
     );
   }
 

@@ -14,7 +14,7 @@ import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/metadata/refresh_metadata.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
-import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
+import 'package:fladder/screens/syncing/offline_library.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
@@ -38,7 +38,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   bool refreshing = false;
 
   Future<void> refresh() async {
-    if (refreshing) return;
+    if (refreshing || ref.read(offlineStateProvider)) return;
     setState(() => refreshing = true);
     try {
       await ref.read(viewsProvider.notifier).fetchViews();
@@ -52,6 +52,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final library = ref.watch(viewsProvider);
     final views = library.views;
     final offline = ref.watch(offlineStateProvider);
+    ref.listen(offlineStateProvider, (previous, next) {
+      if (previous == true && !next) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) refresh();
+        });
+      }
+    });
+    if (offline) return const OfflineLibrary();
     final padding = AdaptiveLayout.adaptivePadding(context);
 
     return NestedScaffold(
@@ -64,8 +72,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             const DefaultSliverTopBadding(),
-            if (AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
-              NestedSliverAppBar(route: LibrarySearchRoute(), parent: context),
             SliverPadding(
               padding: padding.copyWith(top: 12, bottom: 12),
               sliver: SliverToBoxAdapter(
@@ -102,13 +108,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 child: Center(
                   child: refreshing || library.loading
                       ? const CircularProgressIndicator()
-                      : offline
-                      ? FilledButton.icon(
-                          autofocus: true,
-                          onPressed: () => HomeTabs.sync.navigate(context),
-                          icon: const Icon(IconsaxPlusLinear.cloud),
-                          label: Text(context.localized.downloadsTitle),
-                        )
                       : Text(context.localized.noResults),
                 ),
               )

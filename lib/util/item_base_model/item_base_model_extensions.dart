@@ -272,6 +272,64 @@ extension ItemBaseModelExtensions on ItemBaseModel {
             label: Text(context.localized.share),
           ),
       ],
+      if (!exclude.contains(ItemActions.download) && downloadEnabled) ...[
+        if (!kIsWeb)
+          ItemActionButton(
+            icon: FutureBuilder(
+              future: syncedItemFuture,
+              builder: (context, snapshot) {
+                final syncedItem = snapshot.data;
+                if (syncedItem != null) {
+                  return IgnorePointer(child: SyncButton(item: this, syncedItem: syncedItem));
+                }
+                return const Icon(IconsaxPlusLinear.arrow_down_2);
+              },
+            ),
+            label: FutureBuilder(
+              future: syncedItemFuture,
+              builder: (context, snapshot) {
+                final syncedItem = snapshot.data;
+                if (syncedItem != null) {
+                  return Text(
+                    context.localized.downloadsTitle,
+                  );
+                }
+                return Text(this is SeriesModel
+                    ? context.localized.downloadsTitle
+                    : context.localized.downloadFile(type.label(context.localized).toLowerCase()));
+              },
+            ),
+            action: () async {
+              final syncedItem = await syncedItemFuture;
+              if (syncedItem != null) {
+                await showSyncItemDetails(context, syncedItem, ref);
+              } else {
+                await ref.read(syncProvider.notifier).addSyncItem(context, this);
+                // A show registration creates its episode list, rather than
+                // immediately downloading every season. Open that list.
+                if (this is SeriesModel && context.mounted) {
+                  final registered = await ref.read(syncProvider.notifier).getSyncedItem(id);
+                  if (registered != null && context.mounted) {
+                    await showSyncItemDetails(context, registered, ref);
+                  }
+                }
+              }
+              context.refreshData();
+            },
+          )
+        else if (downloadUrl != null) ...[
+          ItemActionButton(
+            icon: const Icon(IconsaxPlusLinear.document_download),
+            action: () => downloadFile(downloadUrl),
+            label: Text(context.localized.downloadFile(type.label(context.localized).toLowerCase())),
+          ),
+          ItemActionButton(
+            icon: const Icon(IconsaxPlusLinear.link_21),
+            action: () => context.copyToClipboard(downloadUrl),
+            label: Text(context.localized.copyStreamUrl),
+          )
+        ],
+      ],
       if (!exclude.contains(ItemActions.playFromStart))
         if ((userData.progress) > 0)
           ItemActionButton(
@@ -377,54 +435,6 @@ extension ItemBaseModelExtensions on ItemBaseModel {
           },
           label: Text(context.localized.refreshMetadata),
         ),
-      if (!exclude.contains(ItemActions.download) && downloadEnabled) ...[
-        if (!kIsWeb)
-          ItemActionButton(
-            icon: FutureBuilder(
-              future: syncedItemFuture,
-              builder: (context, snapshot) {
-                final syncedItem = snapshot.data;
-                if (syncedItem != null) {
-                  return IgnorePointer(child: SyncButton(item: this, syncedItem: syncedItem));
-                }
-                return const Icon(IconsaxPlusLinear.arrow_down_2);
-              },
-            ),
-            label: FutureBuilder(
-              future: syncedItemFuture,
-              builder: (context, snapshot) {
-                final syncedItem = snapshot.data;
-                if (syncedItem != null) {
-                  return Text(
-                    context.localized.syncDetails,
-                  );
-                }
-                return Text(context.localized.sync);
-              },
-            ),
-            action: () async {
-              final syncedItem = await syncedItemFuture;
-              if (syncedItem != null) {
-                await showSyncItemDetails(context, syncedItem, ref);
-              } else {
-                await ref.read(syncProvider.notifier).addSyncItem(context, this);
-              }
-              context.refreshData();
-            },
-          )
-        else if (downloadUrl != null) ...[
-          ItemActionButton(
-            icon: const Icon(IconsaxPlusLinear.document_download),
-            action: () => downloadFile(downloadUrl),
-            label: Text(context.localized.downloadFile(type.label(context.localized).toLowerCase())),
-          ),
-          ItemActionButton(
-            icon: const Icon(IconsaxPlusLinear.link_21),
-            action: () => context.copyToClipboard(downloadUrl),
-            label: Text(context.localized.copyStreamUrl),
-          )
-        ],
-      ],
       if (hasSeerrData && tmdbId != null)
         ItemActionButton(
           icon: const Icon(IconsaxPlusLinear.link_21),

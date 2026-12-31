@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/screens/shared/nested_bottom_appbar.dart';
@@ -56,7 +58,9 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((value) {
-      ref.read(viewsProvider.notifier).fetchViews();
+      if (mounted && !ref.read(offlineStateProvider)) {
+        ref.read(viewsProvider.notifier).fetchViews();
+      }
       context.router.addListener(() {
         _key.currentState?.closeDrawer();
       });
@@ -77,6 +81,17 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(offlineStateProvider, (previous, next) {
+      if (previous == true || !next) return;
+      // Do not disrupt a playing item or its detail page. Replace online
+      // browsing/download management with the offline library as needed.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !ref.read(offlineStateProvider)) return;
+        if ({LibrarySearchRoute.name, SyncedRoute.name}.contains(widget.currentRouteName)) {
+          HomeTabs.library.navigate(context);
+        }
+      });
+    });
     final views = ref.watch(viewsProvider.select((value) => value.views));
     final playerState = ref.watch(mediaPlaybackProvider.select((value) => value.state));
     final currentItem = ref.watch(playBackModel.select((value) => value?.item));

@@ -60,7 +60,17 @@ class ConnectivityStatus extends _$ConnectivityStatus {
       _handleHardwareChange(results);
     });
 
+    // Network availability alone does not tell us whether Jellyfin is reachable.
+    // Keep probing while the app is open so server shutdown and recovery on the
+    // same Wi-Fi network automatically switch between the two libraries.
+    final reachabilityTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (ref.read(userProvider) != null && _probeCompleter == null) {
+        unawaited(checkConnectivity(immediate: true));
+      }
+    });
+
     ref.onDispose(() {
+      reachabilityTimer.cancel();
       _debounceTimer?.cancel();
       subscription.cancel();
       _probeId++;

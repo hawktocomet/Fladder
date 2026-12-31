@@ -76,11 +76,7 @@ class NestedNavigationDrawer extends ConsumerWidget {
           icon: const SizedBox.shrink(),
           customIcon: const ExcludeFocusTraversal(child: SizedBox.square(dimension: 40, child: SettingsUserIcon())),
           onPressed: () {
-            if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
-              context.router.push(const SettingsRoute());
-            } else {
-              context.router.push(const ClientSettingsRoute());
-            }
+            context.router.push(const SettingsRoute());
           },
         ),
         if (AdaptiveLayout.of(context).isDesktop || kIsWeb) const SizedBox(height: 8),

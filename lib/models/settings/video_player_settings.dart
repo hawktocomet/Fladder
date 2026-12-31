@@ -128,7 +128,9 @@ abstract class VideoPlayerSettingsModel with _$VideoPlayerSettingsModel {
   factory VideoPlayerSettingsModel.fromJson(Map<String, dynamic> json) => _$VideoPlayerSettingsModelFromJson(json);
 
   PlayerOptions get wantedPlayer =>
-      leanBackMode ? PlayerOptions.nativePlayer : playerOptions ?? PlayerOptions.platformDefaults;
+      leanBackMode || (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+          ? PlayerOptions.nativePlayer
+          : playerOptions ?? PlayerOptions.platformDefaults;
 
   Map<VideoHotKeys, KeyCombination> get currentShortcuts =>
       _defaultVideoHotKeys.map((key, value) => MapEntry(key, hotKeys[key] ?? value));

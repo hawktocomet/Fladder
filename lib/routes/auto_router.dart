@@ -48,7 +48,6 @@ class AutoRouter extends RootStackRouter {
         AutoRoute(
           page: SettingsRoute.page,
           path: settingsPageRoute,
-          children: _settingsChildren,
         ),
         AutoRoute(
           page: ControlPanelRoute.page,
@@ -98,14 +97,6 @@ final List<AutoRoute> detailsRoutes = [
 final List<AutoRoute> _defaultRoutes = [
   AutoRoute(page: SplashRoute.page, path: '/splash'),
   AutoRoute(page: LoginRoute.page, path: '/login', maintainState: false),
-];
-
-final List<AutoRoute> _settingsChildren = [
-  AutoRoute(page: SettingsSelectionRoute.page, path: 'list'),
-  AutoRoute(page: ClientSettingsRoute.page, path: 'client', maintainState: false),
-  AutoRoute(page: ProfileSettingsRoute.page, path: 'security', maintainState: false),
-  AutoRoute(page: PlayerSettingsRoute.page, path: 'player', maintainState: false),
-  AutoRoute(page: AboutSettingsRoute.page, path: 'about'),
 ];
 
 final List<AutoRoute> _controlPanelRoutes = [

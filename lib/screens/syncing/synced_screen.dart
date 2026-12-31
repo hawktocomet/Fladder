@@ -1,16 +1,15 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
-import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
 import 'package:fladder/screens/syncing/sync_list_item.dart';
+import 'package:fladder/screens/syncing/offline_library.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -29,6 +28,7 @@ class SyncedScreen extends ConsumerStatefulWidget {
 class _SyncedScreenState extends ConsumerState<SyncedScreen> {
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(offlineStateProvider)) return const OfflineLibrary(tab: HomeTabs.sync);
     final items = ref.watch(syncProvider.select((value) => value.items));
     final padding = AdaptiveLayout.adaptivePadding(context);
 
@@ -41,41 +41,13 @@ class _SyncedScreenState extends ConsumerState<SyncedScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           controller: AdaptiveLayout.scrollOf(context, HomeTabs.sync),
           slivers: [
-            if (AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
-              NestedSliverAppBar(
-                parent: context,
-                route: LibrarySearchRoute(),
-              )
-            else
-              const DefaultSliverTopBadding(),
-            if (kDebugMode)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: padding,
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    runAlignment: WrapAlignment.center,
-                    spacing: 12,
-                    children: [
-                      ElevatedButton(
-                        onPressed: () => ref.read(syncProvider.notifier).viewDatabase(context),
-                        child: const Text("View Database"),
-                      ),
-                      ElevatedButton(
-                        onPressed: () => ref.read(syncProvider.notifier).removeAllSyncedData(),
-                        child: const Text("Clear drift database"),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            const DefaultSliverTopBadding(),
             if (items.isNotEmpty) ...[
               SliverToBoxAdapter(
                 child: Padding(
                   padding: padding,
                   child: Text(
-                    context.localized.syncedItems,
+                    context.localized.downloadsTitle,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),

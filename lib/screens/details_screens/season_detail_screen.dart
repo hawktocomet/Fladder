@@ -10,6 +10,7 @@ import 'package:fladder/providers/items/season_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
+import 'package:fladder/screens/syncing/widgets/offline_download_button.dart';
 import 'package:fladder/screens/shared/media/episode_details_list.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
@@ -77,6 +78,7 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        OfflineDownloadButton(item: details),
                         SelectableIconButton(
                           onPressed: () async => await ref
                               .read(userProvider.notifier)

@@ -11,7 +11,6 @@ import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/models/collection_types.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/images_models.dart';
-import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/fladder_image.dart';
@@ -149,9 +148,7 @@ class ViewModel {
       return;
     }
     context.pushRoute(
-      LibrarySearchRoute(
-        parentId: [id],
-      ).withFilter(collectionType.defaultFilters),
+      LibrarySearchRoute(parentId: [id]),
     );
   }
 

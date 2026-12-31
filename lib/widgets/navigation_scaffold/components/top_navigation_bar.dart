@@ -223,11 +223,7 @@ class TopNavigationBar extends ConsumerWidget {
                               expanded: false,
                               icon: const ExcludeFocusTraversal(child: SettingsUserIcon()),
                               onPressed: () {
-                                if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
-                                  context.router.push(const SettingsRoute());
-                                } else {
-                                  context.router.push(const ClientSettingsRoute());
-                                }
+                                context.router.push(const SettingsRoute());
                               },
                             ),
                           ],

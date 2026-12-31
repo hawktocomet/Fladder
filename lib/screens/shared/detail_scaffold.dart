@@ -323,7 +323,13 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (item != null) ...[
-                                  ref.watch(syncedItemProvider(item)).when(
+                                  if (!{
+                                    FladderItemType.movie,
+                                    FladderItemType.series,
+                                    FladderItemType.season,
+                                    FladderItemType.episode,
+                                  }.contains(item!.type))
+                                    ref.watch(syncedItemProvider(item)).when(
                                         error: (error, stackTrace) => const SizedBox.shrink(),
                                         data: (syncedItem) {
                                           if (syncedItem == null &&
