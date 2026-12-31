@@ -45,7 +45,7 @@ jobs:
         run: |
           sdkmanager --list --channel=3 > /tmp/android-sdk-packages.txt
           grep "platforms;android-" /tmp/android-sdk-packages.txt || true
-          sdkmanager --channel=3 "platforms;android-37"
+          sdkmanager "platforms;android-37.0"
       - name: Build ARM64 test APK
         run: |
           flutter build apk --release --flavor production --target-platform android-arm64 \
