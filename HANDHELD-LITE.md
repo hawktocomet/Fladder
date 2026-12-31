@@ -12,6 +12,7 @@ This fork retains the upstream GPL-3.0 license, Jellyfin API, authentication, me
 - The Android status bar is hidden by default throughout browsing and playback (native window-insets policy, including modern enforced edge-to-edge Android). Normal bottom navigation remains available; immersive media views hide it while their controls are hidden. The system can reveal bars transiently by swiping from an edge.
 - Android Native (ExoPlayer) is always selected on Android, including for existing users, because player-engine selection is no longer exposed.
 - Android package: `io.github.hawktocomet.fladderlite`; scheme: `fladderlite://`. It installs separately, so existing Fladder login and downloads remain in the original app.
+- Android 12+ light and dark themes suppress the duplicate native full-window controller focus highlight; individual Flutter focus rings remain enabled.
 - D-pad / left stick: navigate; A: select; B: focus left pane from the library grid, otherwise back; X: search (Flutter screens); Y: selected-item options; hold A: item options where supported; Start: play/pause in the native player.
 - D-pad/left-stick hold repeats are bounded to about five moves per second after an initial 400 ms hold; no repeated face-button actions. Focused items scroll only as far as needed, with an eased 200 ms transition. Detail actions use spatial rather than flattened row traversal.
 - Native playback: A reveals controls and then selects; B dismisses options/controls before leaving; X cycles Fit/Zoom/Stretch without a new stream; Y opens playback options; Start toggles play/pause; L1/R1 seek by ten seconds; left/right seek with the overlay hidden. Aspect choice is retained for the current app process. Touch remains usable.
@@ -24,7 +25,7 @@ Use pinned Flutter from `.fvmrc`, Java 21, Android SDK platform 37 and the proje
 flutter pub get
 flutter analyze --no-fatal-infos --no-fatal-warnings
 flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart test/download_storage_test.dart test/handheld_system_bars_test.dart
-flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.8
+flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.9
 ```
 
 
@@ -45,5 +46,7 @@ Preview 6 and earlier CI APKs used ephemeral debug keys. Preview 7 may require o
 8. With an SD card inserted, change Settings > Download storage to the SD card, download another item, and verify both old and new files play offline. Eject the SD card (while idle), confirm internal files survive and SD files are temporarily unavailable, reinsert, and verify previously downloaded SD media reappears. Switch back to internal storage and verify a new download uses it.
 
 9. Upgrade from permanently signed Preview 7 without uninstalling; confirm the Jellyfin login and existing downloads survive. Check the top system status bar is hidden on launch, in browsing/settings, after opening/closing the keyboard, after playback, and after background/resume. Bottom Android navigation remains usable and system bars can be temporarily revealed.
+
+10. On the Retroid in light and dark Android system themes, navigate using the controller. Verify there is no green outline around the entire app, while focused posters and buttons still show their individual selection ring.
 
 Actual device validation is required before calling this a stable release.
