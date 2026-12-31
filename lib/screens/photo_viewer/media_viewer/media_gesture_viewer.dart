@@ -6,6 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'package:fladder/util/handheld_system_bars.dart';
+
 class MediaPage {
   const MediaPage({
     required this.active,
@@ -204,7 +206,7 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
     _sheet.dispose();
     _dismiss.dispose();
     _focusNode.dispose();
-    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    unawaited(setHandheldSystemUiMode(SystemUiMode.edgeToEdge));
     super.dispose();
   }
 
@@ -237,7 +239,7 @@ class _MediaGestureViewerState<T> extends State<MediaGestureViewer<T>>
     if (_overlayVisible == visible) return;
     setState(() => _overlayVisible = visible);
     if (!widget.usesPointer) {
-      unawaited(SystemChrome.setEnabledSystemUIMode(visible ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky));
+      unawaited(setHandheldSystemUiMode(visible ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky));
     }
   }
 

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/util/handheld_system_bars.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/models/boxset_model.dart';
 import 'package:fladder/models/item_base_model.dart';
@@ -166,7 +167,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
 
   Future<void> initLibrary() async {
     if (!mounted) return;
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge, overlays: []);
+    setHandheldSystemUiMode(SystemUiMode.edgeToEdge, overlays: []);
     try {
       // Loading data must not depend on the refresh indicator being attached.
       await reloadLibrary();

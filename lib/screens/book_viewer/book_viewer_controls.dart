@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:fladder/util/handheld_system_bars.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
@@ -63,7 +64,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
     setState(() {
       showControls = value ?? !showControls;
     });
-    SystemChrome.setEnabledSystemUIMode(!showControls ? SystemUiMode.leanBack : SystemUiMode.edgeToEdge, overlays: []);
+    setHandheldSystemUiMode(!showControls ? SystemUiMode.leanBack : SystemUiMode.edgeToEdge, overlays: []);
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       systemNavigationBarColor: Colors.transparent,
@@ -84,7 +85,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
   void dispose() {
     WakelockPlus.disable();
     ScreenBrightness().resetApplicationScreenBrightness();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge, overlays: []);
+    setHandheldSystemUiMode(SystemUiMode.edgeToEdge, overlays: []);
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       systemNavigationBarColor: Colors.transparent,

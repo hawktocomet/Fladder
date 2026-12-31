@@ -10,6 +10,7 @@ import 'package:flutter_blurhash/flutter_blurhash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/util/handheld_system_bars.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/photo_queue_source.dart';
 import 'package:fladder/models/items/photos_model.dart';
@@ -129,7 +130,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
     return Theme(
       data: ThemesData.of(context).dark,
       child: PopScope(
-        onPopInvokedWithResult: (didPop, result) => SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
+        onPopInvokedWithResult: (didPop, result) => setHandheldSystemUiMode(SystemUiMode.edgeToEdge),
         child: Scaffold(
           backgroundColor: Colors.black,
           appBar: photos.isEmpty

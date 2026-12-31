@@ -25,11 +25,18 @@ import nl.jknaapen.fladder.utility.ScaledContent
 import nl.jknaapen.fladder.utility.applyRefreshRate
 import nl.jknaapen.fladder.utility.leanBackEnabled
 import nl.jknaapen.fladder.utility.HandheldInput
+import nl.jknaapen.fladder.utility.HandheldSystemBars
 import nl.jknaapen.fladder.utility.resetRefreshRate
 import nl.jknaapen.fladder.utility.resetRefreshRateAndWait
 
 class VideoPlayerActivity : ComponentActivity() {
     private val handheldInput = HandheldInput(::dispatchMappedKey)
+    internal val handheldSystemBars by lazy { HandheldSystemBars(window) }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        handheldSystemBars.apply()
+    }
 
     private fun dispatchMappedKey(event: KeyEvent): Boolean = super.dispatchKeyEvent(event)
 
@@ -44,6 +51,7 @@ class VideoPlayerActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         if (!hasFocus) handheldInput.cancel()
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) handheldSystemBars.apply()
     }
 
     // Display mode active before refresh rate matching switched it; restored on exit.

@@ -9,6 +9,7 @@ This fork retains the upstream GPL-3.0 license, Jellyfin API, authentication, me
 - Actual Jellyfin libraries appear as tiles. Opening a library uses a dedicated browse route with no search box and no saved filters or facet queries. Movie, TV, music, and book libraries query their descendant media (movies, series, albums, books, etc.), with a same-library recursive fallback on empty results. Filesystem-style folders keep direct child navigation. Global search remains available separately. No homepage feeds or per-library recommendation queries.
 - Downloads is a top-level management destination while connected to Jellyfin. When Jellyfin cannot be reached, Library becomes Offline Library and shows only completed, locally stored media for the current account. Reconnect automatically restores the online library; reachability is checked on network change and every 20 seconds. Labeled Download buttons are primary actions beside/under Play on movie, show, season, and episode pages, and the first action in the item menu. Account permissions are initialized using the authenticated user endpoint even without a dashboard; unknown or denied permissions are explained rather than hiding the control. New downloads still honor the Jellyfin account and item permissions. The offline engine and existing absolute download paths are preserved; new downloads use the configured available storage. No automatic move or copy of old media is performed.
 - Search, filters and management remain available, with filters collapsed initially. Settings is reduced to the server URL, optional local server URL, download storage selection (internal or app-specific removable SD on Android; existing downloads stay put), and account switching; player, interface, profile, and administration pages are not in the settings navigation.
+- The Android status bar is hidden by default throughout browsing and playback (native window-insets policy, including modern enforced edge-to-edge Android). Normal bottom navigation remains available; immersive media views hide it while their controls are hidden. The system can reveal bars transiently by swiping from an edge.
 - Android Native (ExoPlayer) is always selected on Android, including for existing users, because player-engine selection is no longer exposed.
 - Android package: `io.github.hawktocomet.fladderlite`; scheme: `fladderlite://`. It installs separately, so existing Fladder login and downloads remain in the original app.
 - D-pad / left stick: navigate; A: select; B: focus left pane from the library grid, otherwise back; X: search (Flutter screens); Y: selected-item options; hold A: item options where supported; Start: play/pause in the native player.
@@ -22,8 +23,8 @@ Use pinned Flutter from `.fvmrc`, Java 21, Android SDK platform 37 and the proje
 ```bash
 flutter pub get
 flutter analyze --no-fatal-infos --no-fatal-warnings
-flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart test/download_storage_test.dart
-flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.7
+flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart test/download_storage_test.dart test/handheld_system_bars_test.dart
+flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.8
 ```
 
 
@@ -42,5 +43,7 @@ Preview 6 and earlier CI APKs used ephemeral debug keys. Preview 7 may require o
 7. Check login, settings, search keyboard, dialog dismissal, library filtering, favorites through item actions, and playback resume.
 
 8. With an SD card inserted, change Settings > Download storage to the SD card, download another item, and verify both old and new files play offline. Eject the SD card (while idle), confirm internal files survive and SD files are temporarily unavailable, reinsert, and verify previously downloaded SD media reappears. Switch back to internal storage and verify a new download uses it.
+
+9. Upgrade from permanently signed Preview 7 without uninstalling; confirm the Jellyfin login and existing downloads survive. Check the top system status bar is hidden on launch, in browsing/settings, after opening/closing the keyboard, after playback, and after background/resume. Bottom Android navigation remains usable and system bars can be temporarily revealed.
 
 Actual device validation is required before calling this a stable release.

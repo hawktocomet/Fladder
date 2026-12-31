@@ -1,34 +1,35 @@
 package nl.jknaapen.fladder.utility
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import nl.jknaapen.fladder.VideoPlayerActivity
+
+private fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.takeUnless { it === this }?.findActivity()
+    else -> null
+}
 
 @Composable
 fun ImmersiveSystemBars(isImmersive: Boolean) {
     val view = LocalView.current
 
     DisposableEffect(view, isImmersive) {
-        val activity = view.context as? Activity
-        val window = activity?.window
-        val controller = window?.let { WindowInsetsControllerCompat(it, view) }
-
-        if (window != null) {
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-        }
-
-        if (isImmersive) {
-            controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+        val activity = view.context.findActivity()
+        val bars = if (activity is VideoPlayerActivity) {
+            activity.handheldSystemBars
         } else {
-            controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            activity?.window?.let { HandheldSystemBars(it) }
         }
+        bars?.setNavigationHidden(isImmersive)
 
         onDispose {
-            controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            // Restore navigation for a visible player overlay, but never the top bar.
+            bars?.setNavigationHidden(false)
         }
     }
 }

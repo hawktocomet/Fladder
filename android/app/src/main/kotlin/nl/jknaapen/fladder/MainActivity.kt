@@ -25,11 +25,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 import nl.jknaapen.fladder.objects.PlayerSettingsObject
 import nl.jknaapen.fladder.objects.TranslationsMessenger
 import nl.jknaapen.fladder.objects.VideoPlayerObject
 import nl.jknaapen.fladder.utility.leanBackEnabled
 import nl.jknaapen.fladder.utility.HandheldInput
+import nl.jknaapen.fladder.utility.HandheldSystemBars
 import androidx.core.net.toUri
 import nl.jknaapen.fladder.wallpaper.WallpaperApi
 import nl.jknaapen.fladder.wallpaper.WallpaperApiUtility
@@ -40,6 +42,12 @@ class WallpaperFileProvider : FileProvider()
 
 class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
     private val handheldInput = HandheldInput(::dispatchMappedKey)
+    private val handheldSystemBars by lazy { HandheldSystemBars(window) }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        handheldSystemBars.apply()
+    }
 
     private fun dispatchMappedKey(event: KeyEvent): Boolean = super.dispatchKeyEvent(event)
 
@@ -54,6 +62,7 @@ class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         if (!hasFocus) handheldInput.cancel()
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) handheldSystemBars.apply()
     }
 
     private lateinit var videoPlayerLauncher: ActivityResultLauncher<Intent>
@@ -61,6 +70,26 @@ class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fladder_lite/system_bars")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setNavigationHidden" -> {
+                        val hidden = call.arguments as? Boolean
+                        if (hidden == null) {
+                            result.error("INVALID_ARGUMENT", "Expected a boolean", null)
+                        } else {
+                            handheldSystemBars.setNavigationHidden(hidden)
+                            result.success(null)
+                        }
+                    }
+                    "restore" -> {
+                        handheldSystemBars.apply()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         val videoPlayerHost = VideoPlayerObject
         NativeVideoActivity.setUp(

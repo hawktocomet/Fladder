@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
+import 'package:fladder/util/handheld_system_bars.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/media_segments_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
@@ -616,7 +617,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
 
     if (_currentSystemUiMode != desiredMode) {
       _currentSystemUiMode = desiredMode;
-      SystemChrome.setEnabledSystemUIMode(desiredMode, overlays: []);
+      setHandheldSystemUiMode(desiredMode, overlays: []);
     }
 
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
