@@ -430,7 +430,7 @@ Future<void> loggedInGoToHome(BuildContext context, WidgetRef ref, {PageRouteInf
   ref.read(lockScreenActiveProvider.notifier).update((state) => false);
   if (context.mounted) {
     final router = context.router;
-    await router.replaceAll([const DashboardRoute()]);
+    await router.replaceAll([const LibraryRoute()]);
     if (redirect != null) {
       await router.push(redirect);
     }

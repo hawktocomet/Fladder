@@ -19,19 +19,15 @@ class FocusProvider extends InheritedWidget {
   final bool hasFocus;
   final bool autoFocus;
 
-  const FocusProvider({
-    super.key,
-    this.hasFocus = false,
-    this.autoFocus = false,
-    required super.child,
-  });
+  const FocusProvider({super.key, this.hasFocus = false, this.autoFocus = false, required super.child});
 
   static bool of(BuildContext context) {
     final widget = context.dependOnInheritedWidgetOfExactType<FocusProvider>();
     return widget?.hasFocus ?? false;
   }
 
-  static bool canAutoFocus(BuildContext context) => TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
+  static bool canAutoFocus(BuildContext context) =>
+      TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
 
   static bool autoFocusOf(BuildContext context) {
     final widget = context.dependOnInheritedWidgetOfExactType<FocusProvider>();
@@ -89,7 +85,7 @@ class FocusButtonState extends State<FocusButton> {
   ValueNotifier<bool> onHover = ValueNotifier(false);
   Timer? _longPressTimer;
   bool _longPressTriggered = false;
-  bool _keyDownActive = false;
+  LogicalKeyboardKey? _activeAcceptKey;
 
   static const Duration _kLongPressTimeout = Duration(milliseconds: 500);
 
@@ -101,50 +97,51 @@ class FocusButtonState extends State<FocusButton> {
       if (result == KeyEventResult.handled) return result;
     }
 
-    if (acceptKeys.contains(event.logicalKey)) {
+    if (event.logicalKey == LogicalKeyboardKey.gameButtonY &&
+        (widget.onLongPress != null || widget.onSecondaryTapDown != null)) {
       if (event is KeyDownEvent) {
-        if (_keyDownActive) return KeyEventResult.ignored;
-        _keyDownActive = true;
-        _startLongPressTimer();
-      } else if (event is KeyUpEvent) {
-        if (!_keyDownActive) return KeyEventResult.ignored;
-        if (_longPressTriggered) {
-          _resetKeyState();
-
-          return KeyEventResult.ignored;
+        final box = context.findRenderObject();
+        if (widget.onSecondaryTapDown != null && box is RenderBox) {
+          final center = box.size.center(Offset.zero);
+          widget.onSecondaryTapDown!(TapDownDetails(globalPosition: box.localToGlobal(center), localPosition: center));
+        } else {
+          widget.onLongPress?.call();
         }
-        _cancelLongPressTimer();
-        _keyDownActive = false;
-        widget.onTap?.call();
       }
+      return KeyEventResult.handled;
     }
-    return KeyEventResult.ignored;
-  }
 
-  void _startLongPressTimer() {
-    _longPressTriggered = false;
-    _longPressTimer?.cancel();
-    _longPressTimer = Timer(_kLongPressTimeout, () {
-      _longPressTriggered = true;
-      widget.onLongPress?.call();
+    if (!acceptKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
+    if (event is KeyDownEvent && _activeAcceptKey == null) {
+      _activeAcceptKey = event.logicalKey;
+      _longPressTriggered = false;
+      if (widget.onLongPress != null) {
+        _longPressTimer = Timer(_kLongPressTimeout, () {
+          if (!mounted || !focusNode.hasFocus) return;
+          _longPressTriggered = true;
+          widget.onLongPress?.call();
+        });
+      }
+    } else if (event is KeyUpEvent && event.logicalKey == _activeAcceptKey) {
+      final shouldTap = !_longPressTriggered;
       _resetKeyState();
-    });
-  }
-
-  void _cancelLongPressTimer() {
-    _longPressTimer?.cancel();
-    _longPressTimer = null;
+      if (shouldTap) widget.onTap?.call();
+    }
+    // Consume down, repeat and up so ancestor shortcuts cannot also activate.
+    return KeyEventResult.handled;
   }
 
   void _resetKeyState() {
-    _cancelLongPressTimer();
-    _keyDownActive = false;
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+    _activeAcceptKey = null;
     _longPressTriggered = false;
   }
 
   @override
   void dispose() {
     _resetKeyState();
+    onHover.dispose();
     if (lastMainFocus == focusNode) {
       lastMainFocus = null;
     }
@@ -188,24 +185,25 @@ class FocusButtonState extends State<FocusButton> {
         skipTraversal: widget.onTap == null && widget.onLongPress == null && widget.onSecondaryTapDown != null,
         onFocusChange: (value) {
           widget.onFocusChanged?.call(value);
+          if (!value) _resetKeyState();
           if (value) {
             lastMainFocus = focusNode;
           }
           onHover.value = value;
+          // A real focus transition must repaint even when pointer hover is unchanged.
+          if (mounted) setState(() {});
         },
         onKeyEvent: _handleKey,
         child: ExcludeFocus(
           child: ValueListenableBuilder(
             valueListenable: onHover,
             builder: (context, value, child) {
-              final hasFocus = widget.forceFocusOutline ? true : value;
+              final hasFocus = widget.forceFocusOutline || focusNode.hasFocus || value;
               return AnimatedContainer(
                 duration: hasFocus ? Duration.zero : const Duration(milliseconds: 200),
                 curve: Curves.easeInOut,
                 clipBehavior: Clip.hardEdge,
-                decoration: BoxDecoration(
-                  borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius,
-                ),
+                decoration: BoxDecoration(borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius),
                 foregroundDecoration: BoxDecoration(
                   borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius,
                   color: widget.darkOverlay && widget.visualizeFocus
@@ -230,9 +228,7 @@ class FocusButtonState extends State<FocusButton> {
                         child: AnimatedOpacity(
                           opacity: hasFocus ? 1 : 0,
                           duration: const Duration(milliseconds: 250),
-                          child: Stack(
-                            children: [...widget.focusedOverlays],
-                          ),
+                          child: Stack(children: [...widget.focusedOverlays]),
                         ),
                       ),
                   ],

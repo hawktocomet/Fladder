@@ -196,6 +196,7 @@ enum PlayerOptions {
     if (leanBackMode) return PlayerOptions.nativePlayer;
     if (kIsWeb) return PlayerOptions.libMPV;
     return switch (defaultTargetPlatform) {
+      TargetPlatform.android => PlayerOptions.nativePlayer,
       _ => PlayerOptions.libMPV,
     };
   }

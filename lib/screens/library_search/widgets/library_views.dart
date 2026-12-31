@@ -132,6 +132,7 @@ class LibraryViews extends ConsumerWidget {
             itemBuilder: (other, selectedIndex, index) {
               final item = items[index];
               return PosterWidget(
+                showSyncStatus: true,
                 key: Key(item.id),
                 poster: item,
                 maxLines: 2,
@@ -240,6 +241,7 @@ class LibraryViews extends ConsumerWidget {
                     itemBuilder: (context, index) {
                       final item = group[index];
                       return PosterWidget(
+                        showSyncStatus: true,
                         key: Key(item.id),
                         poster: item,
                         aspectRatio: item.primaryRatio,
@@ -268,6 +270,7 @@ class LibraryViews extends ConsumerWidget {
             itemBuilder: (context, index) {
               final item = items[index];
               return PosterWidget(
+                showSyncStatus: true,
                 poster: item,
                 key: Key(item.id),
                 aspectRatio: item.primaryRatio,

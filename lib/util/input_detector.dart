@@ -11,12 +11,7 @@ class InputDetector extends StatefulWidget {
   final bool htpcMode;
   final Widget Function(InputDevice input) child;
 
-  const InputDetector({
-    super.key,
-    required this.isDesktop,
-    required this.htpcMode,
-    required this.child,
-  });
+  const InputDetector({super.key, required this.isDesktop, required this.htpcMode, required this.child});
 
   @override
   State<InputDetector> createState() => _InputDetectorState();
@@ -26,8 +21,8 @@ class _InputDetectorState extends State<InputDetector> {
   late InputDevice _currentInput = widget.htpcMode
       ? InputDevice.dPad
       : (widget.isDesktop || kIsWeb)
-          ? InputDevice.pointer
-          : InputDevice.touch;
+      ? InputDevice.pointer
+      : InputDevice.touch;
 
   @override
   void initState() {
@@ -59,7 +54,11 @@ class _InputDetectorState extends State<InputDetector> {
           event.logicalKey == LogicalKeyboardKey.arrowDown ||
           event.logicalKey == LogicalKeyboardKey.arrowLeft ||
           event.logicalKey == LogicalKeyboardKey.arrowRight ||
-          event.logicalKey == LogicalKeyboardKey.select) {
+          event.logicalKey == LogicalKeyboardKey.select ||
+          event.logicalKey == LogicalKeyboardKey.gameButtonA ||
+          event.logicalKey == LogicalKeyboardKey.gameButtonB ||
+          event.logicalKey == LogicalKeyboardKey.gameButtonX ||
+          event.logicalKey == LogicalKeyboardKey.gameButtonY) {
         _updateInputDevice(InputDevice.dPad);
       }
     }
@@ -92,12 +91,7 @@ class _InputDetectorState extends State<InputDetector> {
     return Listener(
       onPointerDown: _handlePointerEvent,
       behavior: HitTestBehavior.translucent,
-      child: IgnorePointer(
-        ignoring: _currentInput == InputDevice.dPad,
-        child: Builder(
-          builder: (context) => widget.child(_currentInput),
-        ),
-      ),
+      child: Builder(builder: (context) => widget.child(_currentInput)),
     );
   }
 }

@@ -12,6 +12,8 @@ import VideoPlayerControlsCallback
 import VideoPlayerListenerCallback
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.os.Build
 import android.os.PowerManager
 import android.net.Uri
@@ -27,6 +29,7 @@ import nl.jknaapen.fladder.objects.PlayerSettingsObject
 import nl.jknaapen.fladder.objects.TranslationsMessenger
 import nl.jknaapen.fladder.objects.VideoPlayerObject
 import nl.jknaapen.fladder.utility.leanBackEnabled
+import nl.jknaapen.fladder.utility.HandheldInput
 import androidx.core.net.toUri
 import nl.jknaapen.fladder.wallpaper.WallpaperApi
 import nl.jknaapen.fladder.wallpaper.WallpaperApiUtility
@@ -36,6 +39,21 @@ import java.util.Objects
 class WallpaperFileProvider : FileProvider()
 
 class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
+    private val handheldInput = HandheldInput(::dispatchMappedKey)
+
+    private fun dispatchMappedKey(event: KeyEvent): Boolean = super.dispatchKeyEvent(event)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        dispatchMappedKey(handheldInput.mapKey(event, playback = false))
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        handheldInput.handleMotion(event) || super.dispatchGenericMotionEvent(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (!hasFocus) handheldInput.cancel()
+        super.onWindowFocusChanged(hasFocus)
+    }
+
     private lateinit var videoPlayerLauncher: ActivityResultLauncher<Intent>
     private var videoPlayerCallback: ((Result<StartResult>) -> Unit)? = null
 

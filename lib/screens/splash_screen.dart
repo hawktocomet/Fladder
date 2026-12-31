@@ -58,7 +58,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   void callBackOrNavigate(bool loggedIn) {
     if (widget.loggedIn == null) {
       if (loggedIn) {
-        context.router.replace(const DashboardRoute());
+        context.router.replace(const LibraryRoute());
       } else {
         context.router.replace(LoginRoute());
       }

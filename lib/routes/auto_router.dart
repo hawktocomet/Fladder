@@ -43,6 +43,7 @@ class AutoRouter extends RootStackRouter {
     _homeRoute.copyWith(
       children: [
         ...homeRoutes,
+        RedirectRoute(path: 'dashboard', redirectTo: 'libraries'),
         ...detailsRoutes,
         AutoRoute(
           page: SettingsRoute.page,
@@ -63,9 +64,9 @@ class AutoRouter extends RootStackRouter {
 final AutoRoute _homeRoute = AutoRoute(page: HomeRoute.page, path: '/');
 final List<AutoRoute> homeRoutes = [
   AutoRoute(
-    page: DashboardRoute.page,
+    page: LibraryRoute.page,
     initial: true,
-    path: 'dashboard',
+    path: 'libraries',
   ),
   AutoRoute(
     page: SeerrRoute.page,
@@ -78,10 +79,6 @@ final List<AutoRoute> homeRoutes = [
   AutoRoute(
     page: SyncedRoute.page,
     path: 'synced',
-  ),
-  AutoRoute(
-    page: LibraryRoute.page,
-    path: 'libraries',
   ),
 ];
 

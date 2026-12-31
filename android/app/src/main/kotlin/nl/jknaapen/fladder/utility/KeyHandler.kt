@@ -15,6 +15,7 @@ private val HANDLED_KEYS = setOf(
     Key.MediaStop,
     Key.MediaPlay,
     Key.MediaPlayPause,
+    Key.ButtonStart,
     Key.MediaPause,
     Key.Back,
     Key.Escape,

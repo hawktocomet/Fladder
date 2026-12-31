@@ -38,12 +38,20 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
   late final JellyService api = ref.read(jellyApiProvider);
 
   final _requests = LatestRequests();
+  int _viewRevision = 0;
 
   Future<ViewsModel?> fetchViews() async {
-    if (state.loading) return null;
+    if (state.loading) return state;
+    final revision = ++_viewRevision;
+    state = state.copyWith(loading: true);
     try {
       final showAllCollections = ref.read(clientSettingsProvider.select((value) => value.showAllCollectionTypes));
       final response = await api.usersUserIdViewsGet();
+      if (!mounted || revision != _viewRevision) return null;
+      if (!response.isSuccessful || response.body == null) {
+        state = state.copyWith(loading: false);
+        return state;
+      }
       final previousViews = {for (final view in state.views) view.id: view};
       final newList = response.body?.items
               ?.map((e) => ViewModel.fromBodyDto(e, ref))
@@ -56,7 +64,9 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
           views: _applyLibraryOrdering(newList), dashboardViews: _dashboardViews(newList), loading: false);
       return state;
     } catch (e) {
-      return state.copyWith(loading: false);
+      if (!mounted || revision != _viewRevision) return null;
+      state = state.copyWith(loading: false);
+      return state;
     }
   }
 
@@ -142,6 +152,7 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
   }
 
   void clear() {
+    _viewRevision++;
     _requests.clear();
     state = ViewsModel();
   }

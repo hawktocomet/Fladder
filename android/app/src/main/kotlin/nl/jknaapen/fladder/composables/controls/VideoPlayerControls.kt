@@ -175,7 +175,7 @@ fun CustomVideoControls(
                         return@keyEvent true
                     }
 
-                    Key.MediaPlayPause -> {
+                    Key.MediaPlayPause, Key.ButtonStart -> {
                         player?.let {
                             if (it.isPlaying) {
                                 it.pause()

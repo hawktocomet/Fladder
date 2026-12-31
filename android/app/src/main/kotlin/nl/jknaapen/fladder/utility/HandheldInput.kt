@@ -1,0 +1,85 @@
+package nl.jknaapen.fladder.utility
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import kotlin.math.abs
+
+/**
+ * Normalize Android gamepads without turning the handset into an Android TV.
+ * D-pad keys and touch are passed through; A/B use the platform's select/back semantics.
+ * The left stick provides one directional key at a time with bounded hold repeats.
+ */
+class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
+    private val handler = Handler(Looper.getMainLooper())
+    private var activeKey = KeyEvent.KEYCODE_UNKNOWN
+    private var downTime = 0L
+    private var deviceId = 0
+    private var repeats = 0
+
+    private val repeat = object : Runnable {
+        override fun run() {
+            if (activeKey == KeyEvent.KEYCODE_UNKNOWN) return
+            send(KeyEvent.ACTION_DOWN, ++repeats)
+            handler.postDelayed(this, 120)
+        }
+    }
+
+    fun mapKey(event: KeyEvent, playback: Boolean = false): KeyEvent {
+        val mapped = when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER
+            KeyEvent.KEYCODE_BUTTON_B -> KeyEvent.KEYCODE_BACK
+            KeyEvent.KEYCODE_BUTTON_START -> if (playback) KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else event.keyCode
+            else -> event.keyCode
+        }
+        if (mapped == event.keyCode) return event
+        return KeyEvent(
+            event.downTime, event.eventTime, event.action, mapped, event.repeatCount,
+            event.metaState, event.deviceId, 0, event.flags, InputDevice.SOURCE_DPAD
+        )
+    }
+
+    fun handleMotion(event: MotionEvent): Boolean {
+        if (event.action != MotionEvent.ACTION_MOVE ||
+            !event.isFromSource(InputDevice.SOURCE_JOYSTICK)) return false
+
+        val x = event.getAxisValue(MotionEvent.AXIS_X)
+        val y = event.getAxisValue(MotionEvent.AXIS_Y)
+        // Hysteresis ensures stick noise cannot navigate or release a held key.
+        val threshold = if (activeKey == KeyEvent.KEYCODE_UNKNOWN) 0.65f else 0.45f
+        val next = when {
+            abs(x) < threshold && abs(y) < threshold -> KeyEvent.KEYCODE_UNKNOWN
+            abs(x) > abs(y) -> if (x > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+            else -> if (y > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
+        }
+        if (next != activeKey || event.deviceId != deviceId) {
+            cancel()
+            if (next != KeyEvent.KEYCODE_UNKNOWN) {
+                deviceId = event.deviceId
+                activeKey = next
+                downTime = SystemClock.uptimeMillis()
+                send(KeyEvent.ACTION_DOWN, 0)
+                handler.postDelayed(repeat, 350)
+            }
+        }
+        // Only consume left-stick navigation. Other axes remain available to the framework.
+        return next != KeyEvent.KEYCODE_UNKNOWN
+    }
+
+    fun cancel() {
+        handler.removeCallbacks(repeat)
+        if (activeKey != KeyEvent.KEYCODE_UNKNOWN) send(KeyEvent.ACTION_UP, 0)
+        activeKey = KeyEvent.KEYCODE_UNKNOWN
+        repeats = 0
+    }
+
+    private fun send(action: Int, repeatCount: Int) {
+        dispatch(KeyEvent(
+            downTime, SystemClock.uptimeMillis(), action, activeKey, repeatCount,
+            0, deviceId, 0, 0, InputDevice.SOURCE_DPAD
+        ))
+    }
+}

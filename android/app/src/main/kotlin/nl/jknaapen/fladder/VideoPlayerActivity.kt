@@ -5,6 +5,8 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,10 +24,28 @@ import nl.jknaapen.fladder.player.ExoPlayer
 import nl.jknaapen.fladder.utility.ScaledContent
 import nl.jknaapen.fladder.utility.applyRefreshRate
 import nl.jknaapen.fladder.utility.leanBackEnabled
+import nl.jknaapen.fladder.utility.HandheldInput
 import nl.jknaapen.fladder.utility.resetRefreshRate
 import nl.jknaapen.fladder.utility.resetRefreshRateAndWait
 
 class VideoPlayerActivity : ComponentActivity() {
+    private val handheldInput = HandheldInput(::dispatchMappedKey)
+
+    private fun dispatchMappedKey(event: KeyEvent): Boolean = super.dispatchKeyEvent(event)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START && event.repeatCount > 0) return true
+        return dispatchMappedKey(handheldInput.mapKey(event, playback = true))
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        handheldInput.handleMotion(event) || super.dispatchGenericMotionEvent(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (!hasFocus) handheldInput.cancel()
+        super.onWindowFocusChanged(hasFocus)
+    }
+
     // Display mode active before refresh rate matching switched it; restored on exit.
     private var originalModeId: Int? = null
     private var finishingWithModeReset = false

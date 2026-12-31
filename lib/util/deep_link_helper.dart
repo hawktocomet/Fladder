@@ -6,7 +6,7 @@ import 'package:auto_route/auto_route.dart' show DeepLink, PageRouteInfo;
 
 import 'package:fladder/routes/auto_router.gr.dart';
 
-const String deepLinkScheme = 'fladder';
+const String deepLinkScheme = 'fladderlite';
 
 FutureOr<DeepLink> deepLinkBuilder(Uri? payload) {
   final route = payloadToRoute(payload);
@@ -37,7 +37,7 @@ class DeepLinkTarget {
     if (uri == null) return null;
 
     final segments = [
-      if (uri.scheme == deepLinkScheme && uri.host.isNotEmpty) uri.host,
+      if ((uri.scheme == deepLinkScheme || uri.scheme == 'fladder') && uri.host.isNotEmpty) uri.host,
       ...uri.pathSegments.where((segment) => segment.isNotEmpty),
     ];
     final start = segments.indexWhere(_knownRoots.contains);
@@ -75,7 +75,7 @@ class DeepLinkTarget {
   static const _knownRoots = {'login', 'details', 'seerr'};
 }
 
-/// Builds a `fladder://<path>?<query>` link, `path` being e.g. `details` or `seerr/movie/123`.
+/// Builds a `fladderlite://<path>?<query>` link, `path` being e.g. `details` or `seerr/movie/123`.
 String buildDeepLink(String path, [Map<String, String?> queryParameters = const {}]) {
   final query = {
     for (final entry in queryParameters.entries)
@@ -113,7 +113,7 @@ class AuthLinkData {
       );
 
   static AuthLinkData? parse(String encoded) {
-    String removeUrlPrefix = encoded.trim().replaceFirst(RegExp(r'^fladder:\/\/\/?login\?authLink='), '');
+    String removeUrlPrefix = encoded.trim().replaceFirst(RegExp(r'^fladder(?:lite)?:\/\/\/?login\?authLink='), '');
     try {
       final pad = removeUrlPrefix.length % 4;
       if (pad != 0) {

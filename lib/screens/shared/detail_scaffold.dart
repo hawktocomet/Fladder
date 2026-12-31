@@ -401,7 +401,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                   Tooltip(
                                       message: context.localized.home,
                                       child: IconButton(
-                                        onPressed: () => context.navigateTo(const DashboardRoute()),
+                                        onPressed: () => context.navigateTo(const LibraryRoute()),
                                         icon: const Icon(IconsaxPlusLinear.home),
                                       )),
                               ],

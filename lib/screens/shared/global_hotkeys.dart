@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,11 +16,7 @@ import 'package:fladder/util/window_actions.dart';
 class GlobalHotkeys extends ConsumerWidget {
   final Widget child;
   final Set<GlobalHotKeys> enabledHotkeys;
-  const GlobalHotkeys({
-    required this.child,
-    required this.enabledHotkeys,
-    super.key,
-  });
+  const GlobalHotkeys({required this.child, required this.enabledHotkeys, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,7 +54,28 @@ class GlobalHotkeys extends ConsumerWidget {
         }
       },
       keyMap: ref.watch(clientSettingsProvider.select((value) => value.currentShortcuts)),
-      child: child,
+      child: enabledHotkeys.contains(GlobalHotKeys.search)
+          ? Shortcuts(
+              shortcuts: const {
+                SingleActivator(LogicalKeyboardKey.gameButtonX, includeRepeats: false): _ControllerSearchIntent(),
+              },
+              child: Actions(
+                actions: {
+                  _ControllerSearchIntent: CallbackAction<_ControllerSearchIntent>(
+                    onInvoke: (_) {
+                      if (!isEditableTextFocused()) context.navigateTo(LibrarySearchRoute());
+                      return null;
+                    },
+                  ),
+                },
+                child: child,
+              ),
+            )
+          : child,
     );
   }
+}
+
+class _ControllerSearchIntent extends Intent {
+  const _ControllerSearchIntent();
 }

@@ -59,7 +59,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
               currentWidget = response.detailScreenWidget;
             });
           } else {
-            const DashboardRoute().navigate(context);
+            const LibraryRoute().navigate(context);
           }
         }
       }

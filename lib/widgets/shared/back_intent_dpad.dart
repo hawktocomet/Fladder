@@ -4,7 +4,6 @@ import 'package:flutter/gestures.dart';
 
 import 'package:auto_route/auto_route.dart';
 
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_helper.dart';
 
 final backKeys = {
@@ -21,9 +20,6 @@ class BackIntentDpad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.touch) {
-      return child;
-    }
     return Listener(
       onPointerDown: (event) {
         if ((event.buttons & kBackMouseButton) != 0) {

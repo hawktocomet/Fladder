@@ -100,7 +100,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         showPlayerBar ? floatingPlayerHeight(context) + bottomViewPadding : bottomViewPadding;
 
     final currentTab =
-        HomeTabs.values.elementAtOrNull(currentIndex.clamp(0, HomeTabs.values.length - 1)) ?? HomeTabs.dashboard;
+        HomeTabs.values.elementAtOrNull(currentIndex.clamp(0, HomeTabs.values.length - 1)) ?? HomeTabs.library;
 
     final fullScreenChildRoute = fullScreenRoutes.contains(context.router.current.name);
 
