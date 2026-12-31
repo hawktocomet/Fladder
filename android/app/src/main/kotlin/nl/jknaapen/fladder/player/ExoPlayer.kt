@@ -276,6 +276,7 @@ internal fun ExoPlayer(
                 }
             },
             update = { view ->
+                view.resizeMode = videoFit
                 nativeSubtitleSettings?.let { subtitleSettings ->
                     view.subtitleView?.apply {
                         setApplyEmbeddedFontSizes(false)

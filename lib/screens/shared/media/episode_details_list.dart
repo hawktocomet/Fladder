@@ -65,40 +65,43 @@ class EpisodeDetailsList extends ConsumerWidget {
                 const SizedBox(width: 16, height: 16),
                 Flexible(
                   flex: 3,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.max,
-                    children: [
-                      Flexible(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.max,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SelectableText(
-                                  episode.seasonEpisodeLabel(context.localized),
-                                  style: textStyle,
-                                ),
-                                if (episode.overview.runTime != null)
+                  child: ExcludeFocus(
+                    excluding: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.max,
+                      children: [
+                        Flexible(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.max,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
                                   SelectableText(
-                                    " - ${episode.overview.runTime!.humanize!}",
+                                    episode.seasonEpisodeLabel(context.localized),
                                     style: textStyle,
                                   ),
-                              ],
-                            ),
-                            SelectableText(
-                              episode.name,
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            SelectableText(
-                              episode.overview.summary,
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ].addPadding(const EdgeInsets.symmetric(vertical: 4)),
+                                  if (episode.overview.runTime != null)
+                                    SelectableText(
+                                      " - ${episode.overview.runTime!.humanize!}",
+                                      style: textStyle,
+                                    ),
+                                ],
+                              ),
+                              SelectableText(
+                                episode.name,
+                                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              SelectableText(
+                                episode.overview.summary,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ].addPadding(const EdgeInsets.symmetric(vertical: 4)),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),

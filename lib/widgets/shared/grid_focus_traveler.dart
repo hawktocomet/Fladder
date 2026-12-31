@@ -65,18 +65,23 @@ class _GridFocusTravelerState extends ConsumerState<GridFocusTraveler> {
           gridNode: gridNode,
           navBarNode: navBarNode,
           crossAxisCount: widget.crossAxisCount,
+          itemCount: widget.itemCount,
         ),
         child: SliverGrid.builder(
           gridDelegate: widget.gridDelegate,
           itemCount: widget.itemCount,
-          itemBuilder: (context, index) => Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
-            onFocusChange: (focused) {
-              if (focused) selectedIndex = index;
-            },
-            child: FocusProvider(
-              child: Builder(builder: (context) => widget.itemBuilder(context, selectedIndex, index)),
+          itemBuilder: (context, index) => _GridItem(
+            key: ValueKey(index),
+            index: index,
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onFocusChange: (focused) {
+                if (focused) selectedIndex = index;
+              },
+              child: FocusProvider(
+                child: Builder(builder: (context) => widget.itemBuilder(context, selectedIndex, index)),
+              ),
             ),
           ),
         ),
@@ -85,62 +90,86 @@ class _GridFocusTravelerState extends ConsumerState<GridFocusTraveler> {
   }
 }
 
+class _GridItem extends StatelessWidget {
+  final int index;
+  final Widget child;
+  const _GridItem({required this.index, required this.child, super.key});
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+int? _itemIndex(FocusNode node) => node.context?.findAncestorWidgetOfExactType<_GridItem>()?.index;
+
 List<FocusNode> _childNodes(FocusNode node) {
   return node.descendants.where((n) => n.canRequestFocus && !n.skipTraversal && n.context?.mounted == true).toList()
-    ..sort((a, b) {
-      final dy = a.rect.center.dy.compareTo(b.rect.center.dy);
-      return dy != 0 ? dy : a.rect.center.dx.compareTo(b.rect.center.dx);
-    });
+    ..sort((a, b) => (_itemIndex(a) ?? 0).compareTo(_itemIndex(b) ?? 0));
 }
 
 class GridFocusTravelerPolicy extends ReadingOrderTraversalPolicy {
   final FocusNode gridNode;
   final int crossAxisCount;
   final FocusNode navBarNode;
+  final int itemCount;
 
-  GridFocusTravelerPolicy({required this.gridNode, required this.crossAxisCount, required this.navBarNode})
+  GridFocusTravelerPolicy({required this.gridNode, required this.crossAxisCount, required this.navBarNode, required this.itemCount})
     : super(requestFocusCallback: railAwareRequestFocus);
 
   @override
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {
     // Do not include toolbar, sidebar or hidden-route controls in the grid.
     final nodes = _childNodes(gridNode);
-    final current = nodes.indexOf(currentNode);
-    if (current == -1) return super.inDirection(currentNode, direction);
+    final current = _itemIndex(currentNode);
+    if (current == null) return super.inDirection(currentNode, direction);
 
     final col = current % crossAxisCount;
+    final isRtl = Directionality.of(currentNode.context!) == TextDirection.rtl;
+    final logicalDirection = isRtl
+        ? switch (direction) {
+            TraversalDirection.left => TraversalDirection.right,
+            TraversalDirection.right => TraversalDirection.left,
+            _ => direction,
+          }
+        : direction;
     int? next;
-    switch (direction) {
+    switch (logicalDirection) {
       case TraversalDirection.left:
         if (col > 0) next = current - 1;
         break;
       case TraversalDirection.right:
-        if (col < crossAxisCount - 1 && current + 1 < nodes.length) next = current + 1;
+        if (col < crossAxisCount - 1 && current + 1 < itemCount) next = current + 1;
         break;
       case TraversalDirection.up:
         if (current >= crossAxisCount) next = current - crossAxisCount;
         break;
       case TraversalDirection.down:
-        if (current + crossAxisCount < nodes.length) {
+        if (current + crossAxisCount < itemCount) {
           next = current + crossAxisCount;
-        } else if ((current ~/ crossAxisCount) < ((nodes.length - 1) ~/ crossAxisCount)) {
+        } else if ((current ~/ crossAxisCount) < ((itemCount - 1) ~/ crossAxisCount)) {
           // A short final row is still reachable from the rightmost column.
-          next = nodes.length - 1;
+          next = itemCount - 1;
         }
         break;
     }
 
     if (next != null) {
-      railAwareRequestFocus(nodes[next]);
-      return true;
+      for (final target in nodes) {
+        if (_itemIndex(target) == next) {
+          railAwareRequestFocus(target);
+          return true;
+        }
+      }
+      // The neighboring lazy item might not have been laid out yet.
+      // Fall back to directional traversal rather than choosing the wrong index.
+      return super.inDirection(currentNode, direction);
     }
 
-    final isRtl = Directionality.of(currentNode.context!) == TextDirection.rtl;
     final towardSidebar = isRtl ? TraversalDirection.right : TraversalDirection.left;
     if (direction == towardSidebar &&
-        (isRtl ? col == crossAxisCount - 1 : col == 0) &&
+        col == 0 &&
         navBarNode.canRequestFocus &&
-        navBarNode.context?.mounted == true) {
+        navBarNode.context?.mounted == true &&
+        FocusProvider.canAutoFocus(navBarNode.context!)) {
       lastMainFocus = currentNode;
       navBarNode.requestFocus();
       return true;

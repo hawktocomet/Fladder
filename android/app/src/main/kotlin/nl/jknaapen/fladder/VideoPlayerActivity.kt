@@ -34,7 +34,7 @@ class VideoPlayerActivity : ComponentActivity() {
     private fun dispatchMappedKey(event: KeyEvent): Boolean = super.dispatchKeyEvent(event)
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START && event.repeatCount > 0) return true
+        if (handheldInput.shouldConsumeRepeat(event)) return true
         return dispatchMappedKey(handheldInput.mapKey(event, playback = true))
     }
 

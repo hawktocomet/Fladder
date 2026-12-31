@@ -43,8 +43,10 @@ class MainActivity : AudioServiceFragmentActivity(), NativeVideoActivity {
 
     private fun dispatchMappedKey(event: KeyEvent): Boolean = super.dispatchKeyEvent(event)
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        dispatchMappedKey(handheldInput.mapKey(event, playback = false))
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (handheldInput.shouldConsumeRepeat(event)) return true
+        return dispatchMappedKey(handheldInput.mapKey(event, playback = false))
+    }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
         handheldInput.handleMotion(event) || super.dispatchGenericMotionEvent(event)

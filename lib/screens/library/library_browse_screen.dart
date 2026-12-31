@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +67,7 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
         onRefresh: _refresh,
         child: CustomScrollView(
           controller: scrollController,
+          scrollCacheExtent: ScrollCacheExtent.pixels(MediaQuery.sizeOf(context).height * 2),
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             const DefaultSliverTopBadding(),

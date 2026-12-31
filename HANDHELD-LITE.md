@@ -12,7 +12,8 @@ This fork retains the upstream GPL-3.0 license, Jellyfin API, authentication, me
 - Android Native (ExoPlayer) is always selected on Android, including for existing users, because player-engine selection is no longer exposed.
 - Android package: `io.github.hawktocomet.fladderlite`; scheme: `fladderlite://`. It installs separately, so existing Fladder login and downloads remain in the original app.
 - D-pad / left stick: navigate; A: select; B: Android back; X: search (Flutter screens); Y: selected-item options; hold A: item options where supported; Start: play/pause in the native player.
-- Left-stick navigation has hysteresis and bounded repeat; touch works without a second tap after controller input.
+- D-pad/left-stick hold repeats are bounded to about five moves per second after an initial 400 ms hold; no repeated face-button actions. Focused items scroll only as far as needed, with an eased 200 ms transition. Detail actions use spatial rather than flattened row traversal.
+- Native playback: A reveals controls and then selects; B dismisses options/controls before leaving; X cycles Fit/Zoom/Stretch without a new stream; Y opens playback options; Start toggles play/pause; L1/R1 seek by ten seconds; left/right seek with the overlay hidden. Aspect choice is retained for the current app process. Touch remains usable.
 - The original server administration source remains untouched, but the administration interface is not linked from the simplified settings.
 
 ## Build
@@ -21,8 +22,8 @@ Use pinned Flutter from `.fvmrc`, Java 21, Android SDK platform 37 and the proje
 ```bash
 flutter pub get
 flutter analyze --no-fatal-infos --no-fatal-warnings
-flutter test test/handheld_focus_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart
-flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.4
+flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart
+flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.5
 ```
 
 The `Fladder Lite Android` workflow builds an ARM64 APK and uploads its checksum. A release build uses the upstream key.properties if supplied; without it, the build uses the Android debug signing key for this test preview. CI debug keys may differ between runs, so later APKs might require uninstall/reinstall. Do not uninstall the original Fladder. A persistent fork signing key is needed before distributing production upgrades.

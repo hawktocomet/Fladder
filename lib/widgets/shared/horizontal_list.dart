@@ -14,6 +14,7 @@ import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/sticky_header_text.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
+import 'package:fladder/widgets/shared/ensure_visible.dart';
 
 class HorizontalList<T> extends ConsumerStatefulWidget {
   final bool autoFocus;
@@ -75,8 +76,6 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
   double? _firstItemWidth;
   bool hasFocus = false;
 
-  static DateTime? _lastVerticalEntry;
-  static _HorizontalListState? _lastRevealed;
 
   @override
   void initState() {
@@ -96,7 +95,6 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
 
   @override
   void dispose() {
-    if (_lastRevealed == this) _lastRevealed = null;
     parentNode.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -122,22 +120,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
     });
   }
 
-  final Duration scrollMinDuration = const Duration(milliseconds: 75);
-  final Duration scrollMaxDuration = const Duration(milliseconds: 275);
-
-  Duration _durationForInterval(int? intervalMillis) {
-    if (intervalMillis == null) return scrollMaxDuration;
-
-    const minInterval = 50;
-    const maxInterval = 300;
-
-    final clamped = intervalMillis.clamp(minInterval, maxInterval);
-    final t = (clamped - minInterval) / (maxInterval - minInterval);
-    final minMs = scrollMinDuration.inMilliseconds;
-    final maxMs = scrollMaxDuration.inMilliseconds;
-    final ms = (minMs + t * (maxMs - minMs)).round();
-    return Duration(milliseconds: ms);
-  }
+  final Duration scrollMaxDuration = const Duration(milliseconds: 240);
 
   double _cumulativeOffset(int index) {
     final widthBuilder = widget.itemWidthBuilder;
@@ -178,11 +161,14 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
 
   bool _focusPreviousOffscreen(FocusNode node) {
     final index = _getCorrectIndexForNode(node);
-    if (index <= 0) return false;
+    if (index <= 0 || !_scrollController.hasClients) return false;
     final targetIndex = index - 1;
-    _scrollController.jumpTo(_cumulativeOffset(targetIndex).clamp(0, _scrollController.position.maxScrollExtent));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+    _scrollController.animateTo(
+      _cumulativeOffset(targetIndex).clamp(0, _scrollController.position.maxScrollExtent),
+      duration: scrollMaxDuration,
+      curve: Curves.easeOutCubic,
+    ).then((_) {
+      if (!mounted || !parentNode.hasFocus || !node.hasFocus) return;
       final target = _nodesInRow(parentNode).where((n) => _getCorrectIndexForNode(n) == targetIndex).firstOrNull;
       if (target == null) return;
       lastFocused = target;
@@ -234,43 +220,14 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
     final correctIndex = _getCorrectIndexForNode(currentNode);
     if (correctIndex != -1) {
       if (correctIndex < widget.items.length) widget.onFocused?.call(correctIndex);
-      _scrollToPosition(correctIndex, node: currentNode);
+      final itemContext = currentNode.context;
+      if (itemContext != null) revealFocusedItem(itemContext, onlyNearest: true);
     }
 
-    final now = DateTime.now();
-    final interval = _lastVerticalEntry == null ? null : now.difference(_lastVerticalEntry!).inMilliseconds;
-    _lastVerticalEntry = now;
-    _revealVertically(_durationForInterval(interval));
-  }
-
-  void _revealVertically(Duration duration) {
-    final previous = _lastRevealed;
-    _lastRevealed = this;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !hasFocus) return;
-      final revealContext = widget.revealContext ?? context;
-      final box = revealContext.findRenderObject();
-      if (box is! RenderBox || !box.attached) return;
-      final scrollable = Scrollable.maybeOf(revealContext, axis: Axis.vertical);
-      final viewport = RenderAbstractViewport.maybeOf(box);
-      if (scrollable == null || viewport == null) return;
-      final collapse = previous != null && previous != this && previous.mounted ? previous._pendingCollapse(box) : 0.0;
-      final position = scrollable.position;
-      final target = viewport.getOffsetToReveal(box, widget.revealAlignment).offset - collapse;
-      position.animateTo(
-        target.clamp(position.minScrollExtent, math.max(position.minScrollExtent, position.maxScrollExtent - collapse)),
-        duration: duration,
-        curve: Curves.fastOutSlowIn,
-      );
+      revealFocusedItem(widget.revealContext ?? context);
     });
-  }
-
-  double _pendingCollapse(RenderBox below) {
-    final revealBox = widget.revealContext?.findRenderObject();
-    final railBox = context.findRenderObject();
-    if (revealBox is! RenderBox || railBox is! RenderBox || !revealBox.attached || !railBox.attached) return 0;
-    if (revealBox.localToGlobal(Offset.zero).dy >= below.localToGlobal(Offset.zero).dy) return 0;
-    return math.max(0, revealBox.size.height - railBox.size.height);
   }
 
   @override
@@ -381,8 +338,8 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
                 final correctIndex = _getCorrectIndexForNode(node);
                 if (correctIndex != -1) {
                   if (correctIndex < widget.items.length) widget.onFocused?.call(correctIndex);
-                  final duration = _durationForInterval(intervalMillis);
-                  _scrollToPosition(correctIndex, node: node, duration: duration);
+                  final itemContext = node.context;
+                  if (itemContext != null) revealFocusedItem(itemContext, onlyNearest: true);
                 }
               },
             ),
@@ -402,7 +359,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
                   clipBehavior: Clip.none,
                   scrollDirection: Axis.horizontal,
                   padding: widget.contentPadding.add(EdgeInsetsDirectional.only(end: widget.trailingSpace)),
-                  scrollCacheExtent: ScrollCacheExtent.pixels(_firstItemWidth ?? 250),
+                  scrollCacheExtent: ScrollCacheExtent.pixels((_firstItemWidth ?? 250) * 2),
                   itemBuilder: (context, index) => _RailItem(
                     key: index == 0 ? _firstItemKey : null,
                     index: index,
@@ -493,17 +450,24 @@ void railAwareRequestFocus(
     node.requestFocus();
     return;
   }
-  FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
-    node,
-    alignmentPolicy: alignmentPolicy,
-    alignment: alignment,
-    duration: duration,
-    curve: curve,
-  );
+  final context = node.context;
+  if (context != null && context.mounted &&
+      AdaptiveLayout.maybeOf(context)?.data.inputDevice == InputDevice.dPad) {
+    node.requestFocus();
+    revealFocusedItem(context);
+  } else {
+    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+      node,
+      alignmentPolicy: alignmentPolicy,
+      alignment: alignment,
+      duration: duration,
+      curve: curve,
+    );
+  }
 }
 
 List<FocusNode> _nodesInRow(FocusNode parentNode) {
-  return parentNode.descendants.where((n) => n.canRequestFocus && n.context != null).toList()
+  return parentNode.descendants.where((n) => n.canRequestFocus && n.context?.mounted == true).toList()
     ..sort((a, b) => a.rect.center.dx.compareTo(b.rect.center.dx));
 }
 
@@ -533,7 +497,8 @@ class HorizontalRailFocus extends WidgetOrderTraversalPolicy {
         if (direction == towardsSidebar) {
           if (focusPreviousOffscreen(currentNode)) return true;
           lastMainFocus = currentNode;
-          if (navBarNode.canRequestFocus && navBarNode.context?.mounted == true) {
+          if (navBarNode.canRequestFocus && navBarNode.context?.mounted == true &&
+              FocusProvider.canAutoFocus(navBarNode.context!)) {
             navBarNode.requestFocus();
             return true;
           }
@@ -569,7 +534,8 @@ class HorizontalRailFocus extends WidgetOrderTraversalPolicy {
       } else if (direction == towardsSidebar) {
         if (focusPreviousOffscreen(currentNode)) return true;
         lastMainFocus = currentNode;
-        if (navBarNode.canRequestFocus && navBarNode.context?.mounted == true) {
+        if (navBarNode.canRequestFocus && navBarNode.context?.mounted == true &&
+              FocusProvider.canAutoFocus(navBarNode.context!)) {
           navBarNode.requestFocus();
           return true;
         }

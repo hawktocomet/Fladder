@@ -34,7 +34,7 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Handheld regression tests
-        run: flutter test test/handheld_focus_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart
+        run: flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart
       - name: Set up Android command-line tools
         uses: android-actions/setup-android@v3
         with:
@@ -49,7 +49,7 @@ jobs:
       - name: Build ARM64 test APK
         run: |
           flutter build apk --release --flavor production --target-platform android-arm64 \
-            --build-name=0.12.1-lite.4 --build-number="${{ github.run_number }}"
+            --build-name=0.12.1-lite.5 --build-number="${{ github.run_number }}"
           mkdir -p artifacts
           cp build/app/outputs/flutter-apk/app-production-release.apk artifacts/Fladder-Lite-arm64.apk
           (cd artifacts && sha256sum Fladder-Lite-arm64.apk > SHA256SUMS)
@@ -81,9 +81,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create handheld-preview-4 \
+          gh release create handheld-preview-5 \
             --target "$GITHUB_SHA" \
-            --title "Fladder Lite v0.12.1 — Handheld Preview 4" \
+            --title "Fladder Lite v0.12.1 — Handheld Preview 5" \
             --prerelease \
-            --notes "Dedicated library browsing screen with no search field. Movie and TV libraries are queried recursively, with a scoped fallback for custom libraries; primary Download actions next to Play and first in the item menu; restores account download permission initialization without the dashboard; a minimal connection settings page, and automatic switching to a local offline library when Jellyfin is unreachable. Downloads management remains accessible while online; the existing offline engine is retained. Automated tests passed; handheld testing remains required. Preview uses CI debug signing; installing over an earlier preview may fail if its signing certificate differs. Do not uninstall the original Fladder." \
+            --notes "Controller navigation and playback refinement on the Preview 4 base. Directional movement uses stable grid indices and minimum-distance animated scroll reveals; wrapped detail action rows no longer redirect focus to the first item. Native controls add live Fit/Zoom/Stretch, X aspect cycle, Y options, Start pause/play, and shoulder 10-second seek. Library and offline download logic unchanged. Automated tests passed; Retroid physical testing remains required. CI debug signing may prevent installing over earlier previews; do not uninstall an existing installation with downloads just to test." \
             release-files/Fladder-Lite-arm64.apk release-files/SHA256SUMS

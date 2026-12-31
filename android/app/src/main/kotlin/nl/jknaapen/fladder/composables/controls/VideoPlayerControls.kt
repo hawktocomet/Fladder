@@ -4,9 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,18 +40,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.key
+import android.view.KeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import io.github.rabehx.iconsax.Iconsax
 import io.github.rabehx.iconsax.filled.AudioSquare
 import io.github.rabehx.iconsax.filled.Backward
@@ -74,10 +73,7 @@ import nl.jknaapen.fladder.composables.shared.CurrentTime
 import nl.jknaapen.fladder.objects.PlayerSettingsObject
 import nl.jknaapen.fladder.objects.VideoPlayerObject
 import nl.jknaapen.fladder.utility.ImmersiveSystemBars
-import nl.jknaapen.fladder.utility.defaultSelected
-import nl.jknaapen.fladder.utility.keyEvent
 import nl.jknaapen.fladder.utility.leanBackEnabled
-import nl.jknaapen.fladder.utility.visible
 import kotlin.time.Duration.Companion.seconds
 
 
@@ -94,153 +90,179 @@ fun CustomVideoControls(
     var showChapterDialog by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
 
-    val interactionSource = remember { MutableInteractionSource() }
-
+    var showOptions by remember { mutableStateOf(false) }
+    val dialogOpen = showAudioDialog.value || showSubDialog.value ||
+        showChapterDialog || showSpeedDialog
     val isTVMode by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
-
     val activity = LocalActivity.current
-
     val buffering by VideoPlayerObject.buffering.collectAsState(true)
     val playing by VideoPlayerObject.playing.collectAsState(false)
-    val controlsPadding = 32.dp
+    val controlsPadding = 16.dp
+    val videoFit by PlayerSettingsObject.videoFit.collectAsState()
+    val aspectLabel = when (videoFit) {
+        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom"
+        AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Stretch"
+        else -> "Fit"
+    }
 
     ImmersiveSystemBars(isImmersive = !showControls)
-
+    val playerFocus = remember { FocusRequester() }
     val bottomControlFocusRequester = remember { FocusRequester() }
-
-    fun hideControls() {
-        showControls = false
-        bottomControlFocusRequester.requestFocus()
-    }
-
-    BackHandler(
-        enabled = true
-    ) {
-        if (showControls) {
-            hideControls()
-        } else {
-            activity?.finish()
-        }
-    }
-
-    // Restart the hide timer whenever `lastInteraction` changes.
-    LaunchedEffect(lastInteraction.longValue) {
-        delay(5.seconds)
-        hideControls()
-    }
+    val optionsFocusRequester = remember { FocusRequester() }
+    val hasSubtitles by VideoPlayerObject.hasSubtracks.collectAsState(false)
+    val hasAudioTracks by VideoPlayerObject.hasAudioTracks.collectAsState(false)
+    val chapters by VideoPlayerObject.chapters.collectAsState(emptyList())
 
     fun updateLastInteraction() {
         showControls = true
         lastInteraction.longValue = System.currentTimeMillis()
     }
 
-    val forwardSpeed by PlayerSettingsObject.forwardSpeed.collectAsState(30.seconds)
-    val backwardSpeed by PlayerSettingsObject.backwardSpeed.collectAsState(15.seconds)
+    fun hideControls() {
+        showOptions = false
+        showControls = false
+    }
 
-    val player = VideoPlayerObject.implementation.player
-    val lastSeekInteraction = remember { mutableLongStateOf(System.currentTimeMillis()) }
+    fun dismissOrBack() {
+        when {
+            showAudioDialog.value -> showAudioDialog.value = false
+            showSubDialog.value -> showSubDialog.value = false
+            showChapterDialog -> showChapterDialog = false
+            showSpeedDialog -> showSpeedDialog = false
+            showOptions -> { showOptions = false; updateLastInteraction() }
+            showControls -> hideControls()
+            else -> activity?.finish()
+        }
+    }
+
+    BackHandler(enabled = true) { dismissOrBack() }
+
+    // Only visible controls may receive focus. An idle player has a dedicated
+    // focus target, so the first A press cannot activate an invisible button.
+    LaunchedEffect(showControls, dialogOpen, showOptions) {
+        if (!dialogOpen) {
+            when {
+                showControls && showOptions -> optionsFocusRequester.requestFocus()
+                showControls -> bottomControlFocusRequester.requestFocus()
+                else -> playerFocus.requestFocus()
+            }
+        }
+    }
+
+    LaunchedEffect(lastInteraction.longValue, showControls, playing, dialogOpen, showOptions) {
+        if (showControls && playing && !dialogOpen && !showOptions) {
+            delay(5.seconds)
+            hideControls()
+        }
+    }
 
     var currentSkipTime by remember { mutableLongStateOf(0L) }
-
-    // Restart the multiplier
+    val lastSeekInteraction = remember { mutableLongStateOf(0L) }
     LaunchedEffect(lastSeekInteraction.longValue) {
         delay(1.seconds)
-        if (currentSkipTime == 0L) return@LaunchedEffect
-        player?.let { it.seekTo(it.currentPosition + currentSkipTime) }
         currentSkipTime = 0L
     }
-
-    fun updateSeekInteraction() {
+    fun seek(delta: Long) {
+        if (!exoPlayer.isCurrentMediaItemSeekable) return
+        val end = exoPlayer.duration
+        val target = (exoPlayer.currentPosition + delta).coerceAtLeast(0L)
+        exoPlayer.seekTo(if (end >= 0) target.coerceAtMost(end) else target)
+        currentSkipTime += delta
         lastSeekInteraction.longValue = System.currentTimeMillis()
     }
+
+    // Consume both halves of the button that revealed the controls.
+    var revealKey by remember { mutableStateOf(KeyEvent.KEYCODE_UNKNOWN) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .focusable(enabled = false)
-            .onFocusChanged { focusState ->
-                if (focusState.hasFocus) {
-                    bottomControlFocusRequester.requestFocus()
+            .focusRequester(playerFocus)
+            .onPreviewKeyEvent { composeEvent ->
+                val event = composeEvent.nativeKeyEvent
+                val code = event.keyCode
+                val down = event.action == KeyEvent.ACTION_DOWN
+                if (code == revealKey && revealKey != KeyEvent.KEYCODE_UNKNOWN) {
+                    if (event.action == KeyEvent.ACTION_UP) revealKey = KeyEvent.KEYCODE_UNKNOWN
+                    return@onPreviewKeyEvent true
                 }
-            }
-            .keyEvent { keyEvent: KeyEvent ->
-                when (keyEvent.key) {
-                    Key.MediaStop, Key.X -> {
-                        activity?.finish()
-                        return@keyEvent true
+                if (dialogOpen) return@onPreviewKeyEvent false
+                when (code) {
+                    KeyEvent.KEYCODE_MEDIA_STOP -> {
+                        if (down && event.repeatCount == 0) activity?.finish()
+                        return@onPreviewKeyEvent true
                     }
-
-                    Key.MediaPlay -> {
-                        player?.play()
-                        return@keyEvent true
+                    KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                        if (down) exoPlayer.play()
+                        return@onPreviewKeyEvent true
                     }
-
-                    Key.MediaPlayPause, Key.ButtonStart -> {
-                        player?.let {
-                            if (it.isPlaying) {
-                                it.pause()
+                    KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                        if (down) { exoPlayer.pause(); updateLastInteraction() }
+                        return@onPreviewKeyEvent true
+                    }
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_BUTTON_START -> {
+                        if (down && event.repeatCount == 0) {
+                            if (exoPlayer.playWhenReady) exoPlayer.pause() else exoPlayer.play()
+                            updateLastInteraction()
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    KeyEvent.KEYCODE_BUTTON_X -> {
+                        if (down && event.repeatCount == 0) {
+                            PlayerSettingsObject.cycleVideoFit()
+                            updateLastInteraction()
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    KeyEvent.KEYCODE_BUTTON_Y -> {
+                        if (down && event.repeatCount == 0) {
+                            updateLastInteraction()
+                            showOptions = !showOptions
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> {
+                        if (down && !isTVMode) {
+                            seek(if (code == KeyEvent.KEYCODE_BUTTON_L1) -10000L else 10000L)
+                            if (showControls) updateLastInteraction()
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> {
+                        if (event.action == KeyEvent.ACTION_UP) dismissOrBack()
+                        return@onPreviewKeyEvent true
+                    }
+                }
+                if (!showControls) {
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                            if (down && !isTVMode) seek(if (code == KeyEvent.KEYCODE_DPAD_LEFT) -10000L else 10000L)
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+                        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_SPACE -> {
+                            if (down) {
+                                revealKey = code
                                 updateLastInteraction()
-                            } else {
-                                it.play()
                             }
-                        }
-                        return@keyEvent true
-
-                    }
-
-                    Key.MediaPause, Key.P -> {
-                        player?.pause()
-                        updateLastInteraction()
-                        return@keyEvent true
-                    }
-
-                    Key.Back, Key.Escape, Key.ButtonB, Key.Backspace -> {
-                        if (showControls) {
-                            hideControls()
-                            return@keyEvent true
-                        } else {
-                            activity?.finish()
-                            return@keyEvent true
+                            return@onPreviewKeyEvent true
                         }
                     }
+                } else if (down) {
+                    lastInteraction.longValue = System.currentTimeMillis()
                 }
-
-                if (!showControls && !isTVMode) {
-                    when (keyEvent.key) {
-                        Key.DirectionLeft -> {
-                            currentSkipTime -= backwardSpeed.inWholeMilliseconds
-                            updateSeekInteraction()
-                            return@keyEvent true
-                        }
-
-                        Key.DirectionRight -> {
-                            currentSkipTime += forwardSpeed.inWholeMilliseconds
-                            updateSeekInteraction()
-                            return@keyEvent true
-                        }
-                    }
-                    bottomControlFocusRequester.requestFocus()
-                    updateLastInteraction()
-                    return@keyEvent true
-                } else {
-                    updateLastInteraction()
-                    return@keyEvent false
-                }
+                false
             }
-            .clickable(
-                indication = null,
-                interactionSource = interactionSource,
-            ) {
-                showControls = !showControls
-                if (showControls) lastInteraction.longValue = System.currentTimeMillis()
+            .focusable()
+            .pointerInput(Unit) {
+                detectTapGestures {
+                    if (showControls) hideControls() else updateLastInteraction()
+                }
             },
         contentAlignment = Alignment.BottomCenter
     ) {
-        Box(
-            modifier = Modifier.visible(
-                visible = showControls,
-            )
-        ) {
+        if (showControls) Box {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -322,6 +344,32 @@ fun CustomVideoControls(
                         .displayCutoutPadding()
                         .padding(top = 8.dp, bottom = controlsPadding)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CustomButton(onClick = {
+                            PlayerSettingsObject.cycleVideoFit()
+                            updateLastInteraction()
+                        }) { Text("Aspect: $aspectLabel") }
+                        CustomButton(onClick = {
+                            showOptions = !showOptions
+                            updateLastInteraction()
+                        }) { Text("Options") }
+                    }
+                    if (showOptions) Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    ) {
+                        CustomButton(
+                            modifier = Modifier.focusRequester(optionsFocusRequester),
+                            onClick = { showSpeedDialog = true },
+                        ) { Text("Speed") }
+                        CustomButton(enabled = hasAudioTracks, onClick = { showAudioDialog.value = true }) { Text("Audio") }
+                        CustomButton(enabled = hasSubtitles, onClick = { showSubDialog.value = true }) { Text("Subtitles") }
+                        CustomButton(enabled = chapters?.isNotEmpty() == true, onClick = { showChapterDialog = true }) { Text("Chapters") }
+                    }
                     ProgressBar(
                         modifier = Modifier,
                         exoPlayer, bottomControlFocusRequester, ::updateLastInteraction
@@ -332,18 +380,10 @@ fun CustomVideoControls(
                         modifier = Modifier
                             .fillMaxWidth()
                     ) {
-                        LeftButtons(
-                            openChapterSelection = {
-                                showChapterDialog = true
-                            },
-                            openPlaybackSpeedPicker = {
-                                showSpeedDialog = true
-                            }
-                        )
                         PlaybackButtons(exoPlayer, bottomControlFocusRequester) {
                             updateLastInteraction()
                         }
-                        RightButtons(showAudioDialog, showSubDialog)
+                        if (isTVMode) RightButtons(showAudioDialog, showSubDialog)
                     }
                 }
             }
@@ -410,8 +450,8 @@ fun PlaybackButtons(
 ) {
     val state by VideoPlayerObject.videoPlayerState.collectAsState(null)
 
-    val forwardSpeed by PlayerSettingsObject.forwardSpeed.collectAsState(30.seconds)
-    val backwardSpeed by PlayerSettingsObject.backwardSpeed.collectAsState(15.seconds)
+    val forwardSpeed = 10.seconds
+    val backwardSpeed = 10.seconds
 
     val playbackData by VideoPlayerObject.implementation.playbackData.collectAsState(null)
     val nextVideo = playbackData?.nextVideo
@@ -467,8 +507,7 @@ fun PlaybackButtons(
         }
         CustomButton(
             modifier = Modifier
-                .focusRequester(bottomControlFocusRequester)
-                .defaultSelected(true),
+                .focusRequester(bottomControlFocusRequester),
             enableScaledFocus = true,
             onClick = {
                 if (player.isPlaying) {

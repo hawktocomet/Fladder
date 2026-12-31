@@ -19,12 +19,41 @@ class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
     private var downTime = 0L
     private var deviceId = 0
     private var repeats = 0
+    private val lastDirectionDown = mutableMapOf<Pair<Int, Int>, Long>()
+
+    /** Keep taps immediate, but do not let a hardware key-repeat burst outrun
+     * the animation. Suppress repeated face buttons rather than toggling twice. */
+    fun shouldConsumeRepeat(event: KeyEvent): Boolean {
+        val identity = event.deviceId to event.keyCode
+        if (event.action == KeyEvent.ACTION_UP) {
+            lastDirectionDown.remove(identity)
+            return false
+        }
+        if (event.action != KeyEvent.ACTION_DOWN) return false
+        val directional = event.keyCode in setOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT
+        )
+        if (directional) {
+            val last = lastDirectionDown[identity]
+            val interval = if (last == event.downTime) 400L else 200L
+            if (event.repeatCount > 0 && last != null && event.eventTime - last < interval) return true
+            lastDirectionDown[identity] = event.eventTime
+            return false
+        }
+        return event.repeatCount > 0 && event.keyCode in setOf(
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
+            KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1
+        )
+    }
 
     private val repeat = object : Runnable {
         override fun run() {
             if (activeKey == KeyEvent.KEYCODE_UNKNOWN) return
             send(KeyEvent.ACTION_DOWN, ++repeats)
-            handler.postDelayed(this, 120)
+            handler.postDelayed(this, 200)
         }
     }
 
@@ -52,6 +81,10 @@ class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
         val threshold = if (activeKey == KeyEvent.KEYCODE_UNKNOWN) 0.65f else 0.45f
         val next = when {
             abs(x) < threshold && abs(y) < threshold -> KeyEvent.KEYCODE_UNKNOWN
+            activeKey == KeyEvent.KEYCODE_DPAD_RIGHT && x >= threshold && abs(y) < abs(x) + 0.2f -> activeKey
+            activeKey == KeyEvent.KEYCODE_DPAD_LEFT && x <= -threshold && abs(y) < abs(x) + 0.2f -> activeKey
+            activeKey == KeyEvent.KEYCODE_DPAD_DOWN && y >= threshold && abs(x) < abs(y) + 0.2f -> activeKey
+            activeKey == KeyEvent.KEYCODE_DPAD_UP && y <= -threshold && abs(x) < abs(y) + 0.2f -> activeKey
             abs(x) > abs(y) -> if (x > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
             else -> if (y > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
         }
@@ -62,7 +95,7 @@ class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
                 activeKey = next
                 downTime = SystemClock.uptimeMillis()
                 send(KeyEvent.ACTION_DOWN, 0)
-                handler.postDelayed(repeat, 350)
+                handler.postDelayed(repeat, 400)
             }
         }
         // Only consume left-stick navigation. Other axes remain available to the framework.

@@ -6,12 +6,15 @@ import PlayerSettingsPigeon
 import Screensaver
 import SubtitleSettings
 import androidx.compose.ui.graphics.Color
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.common.util.UnstableApi
+import androidx.annotation.OptIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
-import nl.jknaapen.fladder.utility.toExoPlayerFit
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
+@OptIn(UnstableApi::class)
 object PlayerSettingsObject : PlayerSettingsPigeon {
     val settings: MutableStateFlow<PlayerSettings?> = MutableStateFlow(null)
     val subtitleSettings: MutableStateFlow<SubtitleSettings?> = MutableStateFlow(null)
@@ -43,7 +46,17 @@ object PlayerSettingsObject : PlayerSettingsPigeon {
 
     val fillScreen = settings.map { settings -> settings?.fillScreen ?: false }
 
-    val videoFit = settings.map { settings -> settings?.videoFit.toExoPlayerFit }
+    // The native renderer changes display scaling locally; this is not a
+    // Jellyfin transcoding quality setting. Keep the user's choice for this app process.
+    val videoFit = MutableStateFlow(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+
+    fun cycleVideoFit() {
+        videoFit.value = when (videoFit.value) {
+            AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+    }
 
     val screenSaver = settings.map { settings -> settings?.screensaver ?: Screensaver.LOGO }
     override fun sendPlayerSettings(playerSettings: PlayerSettings) {
