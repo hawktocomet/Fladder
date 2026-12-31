@@ -16,15 +16,16 @@ Widget harness(Widget child) => ProviderScope(
 );
 
 void main() {
-  test('Android defaults to the native player while desktop retains MPV', () {
+  test('Android always uses the native player while desktop retains MPV', () {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(PlayerOptions.platformDefaults, PlayerOptions.nativePlayer);
     expect(VideoPlayerSettingsModel().wantedPlayer, PlayerOptions.nativePlayer);
-    // Explicit user choices are retained.
-    expect(VideoPlayerSettingsModel(playerOptions: PlayerOptions.libMPV).wantedPlayer, PlayerOptions.libMPV);
+    // The simplified handheld settings no longer expose player selection.
+    expect(VideoPlayerSettingsModel(playerOptions: PlayerOptions.libMPV).wantedPlayer, PlayerOptions.nativePlayer);
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     expect(PlayerOptions.platformDefaults, PlayerOptions.libMPV);
+    expect(VideoPlayerSettingsModel(playerOptions: PlayerOptions.libMPV).wantedPlayer, PlayerOptions.libMPV);
   });
 
   testWidgets('a long A hold still activates once when there is no long action', (tester) async {
