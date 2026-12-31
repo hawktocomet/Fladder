@@ -9,6 +9,7 @@ import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -61,6 +62,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
     WidgetsBinding.instance.addPostFrameCallback((value) {
       if (mounted && !ref.read(offlineStateProvider)) {
         ref.read(viewsProvider.notifier).fetchViews();
+        ref.read(userProvider.notifier).refreshLibraryAccount();
       }
       context.router.addListener(() {
         _key.currentState?.closeDrawer();
@@ -83,6 +85,10 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
   @override
   Widget build(BuildContext context) {
     ref.listen(offlineStateProvider, (previous, next) {
+      if (previous == true && !next) {
+        ref.read(userProvider.notifier).refreshLibraryAccount();
+        return;
+      }
       if (previous == true || !next) return;
       // Do not disrupt a playing item or its detail page. Replace online
       // browsing/download management with the offline library as needed.

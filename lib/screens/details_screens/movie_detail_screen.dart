@@ -93,13 +93,13 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                     ref.read(providerInstance.notifier).fetchDetails(widget.item);
                   },
                 ),
+                downloadButton: OfflineDownloadButton(item: details),
                 centerButtons: Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   alignment: wrapAlignment,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    OfflineDownloadButton(item: details),
                     SelectableIconButton(
                       onPressed: () async {
                         await ref.read(userProvider.notifier).setAsFavorite(!details.userData.isFavourite, details.id);

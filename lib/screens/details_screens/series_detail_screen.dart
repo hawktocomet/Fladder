@@ -100,13 +100,13 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                         },
                       )
                     : null,
+                downloadButton: OfflineDownloadButton(item: details),
                 centerButtons: Wrap(
                   spacing: 4,
                   runSpacing: 4,
                   alignment: wrapAlignment,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    OfflineDownloadButton(item: details),
                     SelectableIconButton(
                       onPressed: () async {
                         await ref.read(userProvider.notifier).setAsFavorite(!details.userData.isFavourite, details.id);

@@ -101,13 +101,13 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                         },
                       )
                     : null,
+                downloadButton: OfflineDownloadButton(item: episodeDetails),
                 centerButtons: Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   alignment: wrapAlignment,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    OfflineDownloadButton(item: episodeDetails),
                     SelectableIconButton(
                       onPressed: () async {
                         await ref

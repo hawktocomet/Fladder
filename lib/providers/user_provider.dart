@@ -46,6 +46,38 @@ class User extends _$User {
 
   Future<Response<bool>> quickConnect(String pin) async => api.quickConnect(pin);
 
+  /// The dashboard used to fetch this data. The handheld's library needs
+  /// the authenticated user's permissions even without any dashboard widgets.
+  /// Do not depend on optional server-admin/configuration endpoints.
+  Future<bool?> refreshLibraryAccount() async {
+    final account = state;
+    if (account == null) return null;
+    try {
+      final response = await api.usersMeGet();
+      final user = response.body;
+      final current = state;
+      if (!response.isSuccessful ||
+          user == null ||
+          current == null ||
+          !current.sameIdentity(account) ||
+          current.credentials.token != account.credentials.token ||
+          user.id != account.id) {
+        return null;
+      }
+      state = current.copyWith(
+        policy: user.policy,
+        userConfiguration: user.configuration,
+        latestItemsExcludes: user.configuration?.latestItemsExcludes ?? current.latestItemsExcludes,
+        hasPassword: user.hasPassword,
+        hasConfiguredPassword: user.hasConfiguredPassword,
+      );
+      return user.policy?.enableContentDownloading;
+    } catch (_) {
+      // An unavailable account endpoint is not permission to download.
+      return null;
+    }
+  }
+
   Future<Response<AccountModel>?> updateInformation() async {
     if (state == null) return null;
     try {

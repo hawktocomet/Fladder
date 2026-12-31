@@ -62,6 +62,7 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
                 padding: padding,
                 subTitle: details.localizedName(context.localized),
                 onTitleClicked: () => details.parentBaseModel.navigateTo(context),
+                downloadButton: OfflineDownloadButton(item: details),
                 originalTitle: details.seriesName,
                 productionYear: details.overview.productionYear?.toString(),
                 runTime: details.overview.runTime,
@@ -78,7 +79,6 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        OfflineDownloadButton(item: details),
                         SelectableIconButton(
                           onPressed: () async => await ref
                               .read(userProvider.notifier)

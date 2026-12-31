@@ -22,7 +22,6 @@ import 'package:fladder/providers/audio_lyrics_provider.dart';
 import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:fladder/providers/music_dashboard_provider.dart';
 import 'package:fladder/providers/pending_items_provider.dart';
-import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -34,8 +33,7 @@ import 'package:fladder/screens/metadata/info_screen.dart';
 import 'package:fladder/screens/metadata/refresh_metadata.dart';
 import 'package:fladder/screens/playlists/add_to_playlists.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/syncing/sync_button.dart';
-import 'package:fladder/screens/syncing/sync_item_details.dart';
+import 'package:fladder/screens/syncing/widgets/offline_download_button.dart';
 import 'package:fladder/seerr/seerr_models.dart';
 import 'package:fladder/src/wallpaper_api.g.dart';
 import 'package:fladder/util/clipboard_helper.dart';
@@ -161,7 +159,6 @@ extension ItemBaseModelExtensions on ItemBaseModel {
         syncAble &&
         (canDownload ?? false);
     final downloadUrl = ref.read(userProvider.notifier).createDownloadUrl(this);
-    final syncedItemFuture = ref.read(syncProvider.notifier).getSyncedItem(id);
     final hasSeerrData = overview.seerrUrl?.isNotEmpty == true;
     final showMarkAs = switch (this) {
       AlbumModel() => false,
@@ -200,6 +197,12 @@ extension ItemBaseModelExtensions on ItemBaseModel {
           : null,
     };
     return [
+      if (!kIsWeb && !exclude.contains(ItemActions.download) && offersOfflineDownload(this))
+        ItemActionButton(
+          icon: const Icon(IconsaxPlusLinear.arrow_down_2),
+          label: Text(context.localized.downloadFile(type.label(context.localized).toLowerCase())),
+          action: () => openOfflineDownload(context, ref, this),
+        ),
       if (!exclude.contains(ItemActions.play))
         if (playAble)
           ItemActionButton(
@@ -272,63 +275,17 @@ extension ItemBaseModelExtensions on ItemBaseModel {
             label: Text(context.localized.share),
           ),
       ],
-      if (!exclude.contains(ItemActions.download) && downloadEnabled) ...[
-        if (!kIsWeb)
-          ItemActionButton(
-            icon: FutureBuilder(
-              future: syncedItemFuture,
-              builder: (context, snapshot) {
-                final syncedItem = snapshot.data;
-                if (syncedItem != null) {
-                  return IgnorePointer(child: SyncButton(item: this, syncedItem: syncedItem));
-                }
-                return const Icon(IconsaxPlusLinear.arrow_down_2);
-              },
-            ),
-            label: FutureBuilder(
-              future: syncedItemFuture,
-              builder: (context, snapshot) {
-                final syncedItem = snapshot.data;
-                if (syncedItem != null) {
-                  return Text(
-                    context.localized.downloadsTitle,
-                  );
-                }
-                return Text(this is SeriesModel
-                    ? context.localized.downloadsTitle
-                    : context.localized.downloadFile(type.label(context.localized).toLowerCase()));
-              },
-            ),
-            action: () async {
-              final syncedItem = await syncedItemFuture;
-              if (syncedItem != null) {
-                await showSyncItemDetails(context, syncedItem, ref);
-              } else {
-                await ref.read(syncProvider.notifier).addSyncItem(context, this);
-                // A show registration creates its episode list, rather than
-                // immediately downloading every season. Open that list.
-                if (this is SeriesModel && context.mounted) {
-                  final registered = await ref.read(syncProvider.notifier).getSyncedItem(id);
-                  if (registered != null && context.mounted) {
-                    await showSyncItemDetails(context, registered, ref);
-                  }
-                }
-              }
-              context.refreshData();
-            },
-          )
-        else if (downloadUrl != null) ...[
-          ItemActionButton(
-            icon: const Icon(IconsaxPlusLinear.document_download),
-            action: () => downloadFile(downloadUrl),
-            label: Text(context.localized.downloadFile(type.label(context.localized).toLowerCase())),
-          ),
-          ItemActionButton(
-            icon: const Icon(IconsaxPlusLinear.link_21),
-            action: () => context.copyToClipboard(downloadUrl),
-            label: Text(context.localized.copyStreamUrl),
-          )
-        ],
+      if (kIsWeb && !exclude.contains(ItemActions.download) && downloadEnabled && downloadUrl != null) ...[
+        ItemActionButton(
+          icon: const Icon(IconsaxPlusLinear.document_download),
+          action: () => downloadFile(downloadUrl),
+          label: Text(context.localized.downloadFile(type.label(context.localized).toLowerCase())),
+        ),
+        ItemActionButton(
+          icon: const Icon(IconsaxPlusLinear.link_21),
+          action: () => context.copyToClipboard(downloadUrl),
+          label: Text(context.localized.copyStreamUrl),
+        ),
       ],
       if (!exclude.contains(ItemActions.playFromStart))
         if ((userData.progress) > 0)

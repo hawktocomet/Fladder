@@ -29,6 +29,7 @@ class OverviewHeader extends ConsumerWidget {
   final bool disableheader;
   final ImagesData? image;
   final Widget? mainButton;
+  final Widget? downloadButton;
   final Widget? poster;
   final Widget? centerButtons;
   final EdgeInsets? padding;
@@ -52,6 +53,7 @@ class OverviewHeader extends ConsumerWidget {
     this.disableheader = false,
     this.image,
     this.mainButton,
+    this.downloadButton,
     this.poster,
     this.centerButtons,
     this.padding,
@@ -308,6 +310,7 @@ class OverviewHeader extends ConsumerWidget {
                 spacing: 6,
                 children: [
                   ?mainButton,
+                  ?downloadButton,
                   if (mediaStreamHelper != null)
                     Center(
                       child: FittedBox(
@@ -342,6 +345,7 @@ class OverviewHeader extends ConsumerWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       mainButton,
+                      downloadButton,
                       if (mediaStreamHelper != null)
                         Row(
                           spacing: 4,
