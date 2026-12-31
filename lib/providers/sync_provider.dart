@@ -48,6 +48,7 @@ import 'package:fladder/providers/sync/sync_provider_overlay.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/duration_extensions.dart';
+import 'package:fladder/util/download_storage.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/string_extensions.dart';
 
@@ -218,9 +219,13 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
   late final JellyService api = ref.read(jellyApiProvider);
 
-  String? get _savePath => !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-      ? ref.read(clientSettingsProvider.select((value) => value.syncPath))
-      : mobileDirectory.path;
+  String? get _savePath {
+    if (kIsWeb) return null;
+    final configured = ref.read(clientSettingsProvider.select((value) => value.syncPath));
+    if (Platform.isAndroid) return configured ?? mobileDirectory.path;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return configured;
+    return mobileDirectory.path;
+  }
 
   String? get savePath => _savePath;
 
@@ -229,8 +234,12 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Directory? get saveDirectory {
     try {
       if (kIsWeb) return null;
-      final directory = _savePath != null
-          ? Directory(path.joinAll([_savePath ?? "", subPath, ref.read(userProvider)?.id ?? "UnknownUser"]))
+      final root = _savePath;
+      // An ejected SD card is not an invitation to create a new mount-point
+      // directory or silently switch to internal storage.
+      if (Platform.isAndroid && (root == null || !Directory(root).existsSync())) return null;
+      final directory = root != null
+          ? Directory(path.joinAll([root, subPath, ref.read(userProvider)?.id ?? "UnknownUser"]))
           : null;
       directory?.createSync(recursive: true);
       if (directory?.existsSync() == true) {
@@ -323,7 +332,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
       final syncedParent = await _db.getItem(itemToSync.parentId ?? "").getSingleOrNull();
 
-      SyncedItem newSyncedItem = await _syncItemData(syncedParent, itemModel, itemResponse.bodyOrThrow);
+      SyncedItem newSyncedItem = await _syncItemData(
+        syncedParent, itemModel, itemResponse.bodyOrThrow, existingDirectory: itemToSync.directory,
+      );
 
       final updatedItem = itemToSync.copyWith(
         itemModel: newSyncedItem.createItemModel(ref),
@@ -352,13 +363,18 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
       if (context == null) return;
 
       if (saveDirectory == null) {
-        String? selectedDirectory =
-            await FilePicker.getDirectoryPath(dialogTitle: context.localized.syncSelectDownloadsFolder);
-        if (selectedDirectory?.isEmpty == true && context.mounted) {
-          FladderSnack.show(context.localized.syncNoFolderSetup, context: context);
+        if (!kIsWeb && Platform.isAndroid) {
+          FladderSnack.show('Download storage is unavailable. Reinsert the SD card or choose storage in Settings.', context: context);
           return;
         }
-        ref.read(clientSettingsProvider.notifier).setSyncPath(selectedDirectory);
+        String? selectedDirectory =
+            await FilePicker.getDirectoryPath(dialogTitle: context.localized.syncSelectDownloadsFolder);
+        if (selectedDirectory == null || selectedDirectory.isEmpty) {
+          if (context.mounted) FladderSnack.show(context.localized.syncNoFolderSetup, context: context);
+          return;
+        }
+        await ref.read(clientSettingsProvider.notifier).setSyncPath(selectedDirectory);
+        if (saveDirectory == null) return;
       }
 
       if (context.mounted) {
@@ -617,6 +633,11 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
       await _db.deleteAllItems([...nestedChildren, syncedItem]);
 
+      for (final child in nestedChildren.reversed) {
+        if (child.path != null && await child.directory.exists()) {
+          await child.directory.delete(recursive: true);
+        }
+      }
       if (await syncedItem.directory.exists()) {
         await syncedItem.directory.delete(recursive: true);
       }
@@ -654,6 +675,11 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
     if (!skipDownload && syncItem.videoFile.existsSync()) {
       return true;
+    }
+    if (!skipDownload && !kIsWeb && Platform.isAndroid) {
+      final prepared = await _prepareDownloadStorage(syncItem);
+      if (prepared == null) return null;
+      syncItem = prepared;
     }
 
     final globalTranscodeModel = ref.read(clientSettingsProvider.select((value) => value.transcodeDownloadModel));
@@ -906,6 +932,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Future<void> cleanUpEmptyDatabaseEntries() async {
     try {
       if (kIsWeb) return;
+      // On Android removable storage can disappear temporarily. Keep the DB
+      // records; the offline library already filters unavailable media files.
+      if (Platform.isAndroid) return;
       if (!mainDirectory.existsSync()) return;
       final entries = await _db.getAllItems.get();
       final missingEntries = entries.where((entry) => !entry.directory.existsSync()).toList();
@@ -938,10 +967,64 @@ extension SyncNotifierHelpers on SyncNotifier {
     );
   }
 
-  Future<SyncedItem> _syncItemData(SyncedItem? parent, ItemBaseModel item, BaseItemDto response) async {
-    final Directory? parentDirectory = parent?.directory;
+  /// A series can already contain metadata for every episode on the old
+  /// volume. Re-create metadata for a not-yet-downloaded leaf on the selected
+  /// volume, commit its new DB path only after creation, and leave the old
+  /// files untouched. Never interpret an unplugged card as a missing download.
+  Future<SyncedItem?> _prepareDownloadStorage(SyncedItem item) async {
+    try {
+      final root = saveDirectory;
+      if (root == null) throw FileSystemException('Selected storage is unavailable');
+      if (item.path == null || !item.directory.existsSync()) {
+        throw FileSystemException('Original item storage is unavailable', item.path);
+      }
+      if (path.isWithin(root.path, item.directory.path)) return item;
+      if (item.videoFile.existsSync()) return item;
+      if (ref.read(activeDownloadTasksProvider).any((task) => task.taskId == item.id)) return item;
 
-    final directory = Directory(path.joinAll([(parentDirectory ?? saveDirectory)?.path ?? "", item.id]));
+      final response = await api.usersUserIdItemsItemIdGetBaseItem(itemId: item.id);
+      final dto = response.bodyOrThrow;
+      final model = ItemBaseModel.fromBaseDto(dto, ref);
+      final parent = await _db.getItem(item.parentId ?? '').getSingleOrNull();
+      final metadata = await _syncItemData(parent, model, dto);
+      final updated = item.copyWith(
+        path: metadata.path,
+        fImages: metadata.fImages,
+        fChapters: [],
+        fTrickPlayModel: null,
+        subtitles: [],
+        itemModel: metadata.createItemModel(ref),
+      );
+      await _db.insertItem(updated);
+      return updated;
+    } catch (e) {
+      log('Unable to prepare download storage: $e');
+      FladderSnack.show('Download storage is unavailable. Reinsert the SD card or choose storage in Settings.');
+      return null;
+    }
+  }
+
+  Future<SyncedItem> _syncItemData(
+    SyncedItem? parent,
+    ItemBaseModel item,
+    BaseItemDto response, {
+    Directory? existingDirectory,
+  }) async {
+    final root = saveDirectory;
+    final Directory directory;
+    if (existingDirectory != null) {
+      // Refresh metadata in place without relocating already downloaded media.
+      if (!kIsWeb && Platform.isAndroid && !existingDirectory.existsSync()) {
+        throw FileSystemException('Original item storage is unavailable', existingDirectory.path);
+      }
+      directory = existingDirectory;
+    } else if (root == null) {
+      throw FileSystemException('Download storage is unavailable');
+    } else if (!kIsWeb && Platform.isAndroid) {
+      directory = downloadItemDirectory(root: root, id: item.id, parent: parent?.directory);
+    } else {
+      directory = Directory(path.join((parent?.directory ?? root).path, item.id));
+    }
 
     await directory.create(recursive: true);
 
@@ -1417,6 +1500,11 @@ extension SyncNotifierHelpers on SyncNotifier {
 
   Future<bool?> syncPhotoFile(SyncedItem photoItem) async {
     if (photoItem.videoFile.existsSync()) return true;
+    if (!kIsWeb && Platform.isAndroid) {
+      final prepared = await _prepareDownloadStorage(photoItem);
+      if (prepared == null) return null;
+      photoItem = prepared;
+    }
 
     final user = ref.read(userProvider);
     if (user == null) return null;

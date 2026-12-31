@@ -7,11 +7,11 @@ This fork retains the upstream GPL-3.0 license, Jellyfin API, authentication, me
 
 - Launch to Library; legacy dashboard path redirects to Library. The dashboard source is retained but unreachable through the client navigation.
 - Actual Jellyfin libraries appear as tiles. Opening a library uses a dedicated browse route with no search box and no saved filters or facet queries. Movie, TV, music, and book libraries query their descendant media (movies, series, albums, books, etc.), with a same-library recursive fallback on empty results. Filesystem-style folders keep direct child navigation. Global search remains available separately. No homepage feeds or per-library recommendation queries.
-- Downloads is a top-level management destination while connected to Jellyfin. When Jellyfin cannot be reached, Library becomes Offline Library and shows only completed, locally stored media for the current account. Reconnect automatically restores the online library; reachability is checked on network change and every 20 seconds. Labeled Download buttons are primary actions beside/under Play on movie, show, season, and episode pages, and the first action in the item menu. Account permissions are initialized using the authenticated user endpoint even without a dashboard; unknown or denied permissions are explained rather than hiding the control. New downloads still honor the Jellyfin account and item permissions. Its existing download storage, file handling and player integration are preserved.
-- Search, filters and management remain available, with filters collapsed initially. Settings is reduced to the server URL, optional local server URL, read-only download location, and account switching; player, interface, profile, and administration pages are not in the settings navigation.
+- Downloads is a top-level management destination while connected to Jellyfin. When Jellyfin cannot be reached, Library becomes Offline Library and shows only completed, locally stored media for the current account. Reconnect automatically restores the online library; reachability is checked on network change and every 20 seconds. Labeled Download buttons are primary actions beside/under Play on movie, show, season, and episode pages, and the first action in the item menu. Account permissions are initialized using the authenticated user endpoint even without a dashboard; unknown or denied permissions are explained rather than hiding the control. New downloads still honor the Jellyfin account and item permissions. The offline engine and existing absolute download paths are preserved; new downloads use the configured available storage. No automatic move or copy of old media is performed.
+- Search, filters and management remain available, with filters collapsed initially. Settings is reduced to the server URL, optional local server URL, download storage selection (internal or app-specific removable SD on Android; existing downloads stay put), and account switching; player, interface, profile, and administration pages are not in the settings navigation.
 - Android Native (ExoPlayer) is always selected on Android, including for existing users, because player-engine selection is no longer exposed.
 - Android package: `io.github.hawktocomet.fladderlite`; scheme: `fladderlite://`. It installs separately, so existing Fladder login and downloads remain in the original app.
-- D-pad / left stick: navigate; A: select; B: Android back; X: search (Flutter screens); Y: selected-item options; hold A: item options where supported; Start: play/pause in the native player.
+- D-pad / left stick: navigate; A: select; B: focus left pane from the library grid, otherwise back; X: search (Flutter screens); Y: selected-item options; hold A: item options where supported; Start: play/pause in the native player.
 - D-pad/left-stick hold repeats are bounded to about five moves per second after an initial 400 ms hold; no repeated face-button actions. Focused items scroll only as far as needed, with an eased 200 ms transition. Detail actions use spatial rather than flattened row traversal.
 - Native playback: A reveals controls and then selects; B dismisses options/controls before leaving; X cycles Fit/Zoom/Stretch without a new stream; Y opens playback options; Start toggles play/pause; L1/R1 seek by ten seconds; left/right seek with the overlay hidden. Aspect choice is retained for the current app process. Touch remains usable.
 - The original server administration source remains untouched, but the administration interface is not linked from the simplified settings.
@@ -22,8 +22,8 @@ Use pinned Flutter from `.fvmrc`, Java 21, Android SDK platform 37 and the proje
 ```bash
 flutter pub get
 flutter analyze --no-fatal-infos --no-fatal-warnings
-flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart
-flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.5
+flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart test/download_storage_test.dart
+flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.6
 ```
 
 The `Fladder Lite Android` workflow builds an ARM64 APK and uploads its checksum. A release build uses the upstream key.properties if supplied; without it, the build uses the Android debug signing key for this test preview. CI debug keys may differ between runs, so later APKs might require uninstall/reinstall. Do not uninstall the original Fladder. A persistent fork signing key is needed before distributing production upgrades.
@@ -31,11 +31,13 @@ The `Fladder Lite Android` workflow builds an ARM64 APK and uploads its checksum
 ## Retroid acceptance checklist
 
 1. Install beside regular Fladder; sign in to Jellyfin or use Quick Connect.
-2. Confirm Library contains only server libraries. Open a collection with at least 100 items; D-pad across rows and scroll down/up; verify A selects exactly once and B returns to the previously focused tile.
+2. Confirm Library contains only server libraries. Open a collection with at least 100 items; D-pad across rows and scroll down/up; verify A selects exactly once and B focuses Library in the left pane and Right returns to the previously focused poster.
 3. Select a TV season, episode and movie with controller only; long A or Y opens an item menu. Check that downloads/track/subtitle options are reachable.
 4. Download a movie and episode; verify download progress and completion in Downloads, confirm that disconnecting Wi-Fi or stopping Jellyfin on the same network automatically changes Library to Offline Library. Open each downloaded movie/episode; confirm video/audio/subtitles, resume and deletion. Reconnect and verify Library restores the Jellyfin views.
 5. Default player shows Native. Verify Start play/pause, left/right seek with controls hidden, A select controls, B dismisses controls then exits, and focus returns to the media details.
 6. Switch from controller to touch and back without lost focus or phantom double activation.
 7. Check login, settings, search keyboard, dialog dismissal, library filtering, favorites through item actions, and playback resume.
+
+8. With an SD card inserted, change Settings > Download storage to the SD card, download another item, and verify both old and new files play offline. Eject the SD card (while idle), confirm internal files survive and SD files are temporarily unavailable, reinsert, and verify previously downloaded SD media reappears. Switch back to internal storage and verify a new download uses it.
 
 Actual device validation is required before calling this a stable release.

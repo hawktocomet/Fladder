@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,12 +8,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/providers/connectivity_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
 import 'package:fladder/screens/shared/input_fields.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/download_storage.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/router_extension.dart';
 
@@ -68,7 +72,9 @@ class SettingsScreen extends ConsumerWidget {
                 context.localized.settingsLocalUrlSetDesc,
               ),
             ),
-            if (!kIsWeb)
+            if (!kIsWeb && Platform.isAndroid)
+              const _DownloadStorageTile()
+            else if (!kIsWeb)
               SettingsListTile(
                 label: Text(context.localized.downloadsPath),
                 subLabel: Text(ref.watch(syncProvider.notifier).savePath ?? context.localized.none),
@@ -86,6 +92,83 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// One storage picker, without reinstating the upstream settings categories.
+class _DownloadStorageTile extends ConsumerWidget {
+  const _DownloadStorageTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(clientSettingsProvider.select((settings) => settings.syncPath));
+    final sync = ref.watch(syncProvider.notifier);
+    final internal = sync.mobileDirectory;
+    final external = selected != null && selected != internal.path;
+    return SettingsListTile(
+      label: const Text('Download storage'),
+      subLabel: Text(external
+          ? 'External storage${Directory(selected ?? internal.path).existsSync() ? "" : " (unavailable)"}'
+          : 'Internal storage'),
+      icon: IconsaxPlusLinear.folder_2,
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () async {
+        List<DownloadStorageLocation> locations;
+        try {
+          locations = await androidDownloadStorageLocations(internal);
+        } catch (_) {
+          locations = [DownloadStorageLocation(path: internal.path, label: 'Internal storage')];
+        }
+        if (!context.mounted) return;
+        final current = selected ?? internal.path;
+        final choice = await showDialog<DownloadStorageLocation>(
+          context: context,
+          builder: (dialogContext) => SimpleDialog(
+            title: const Text('Download storage'),
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
+                child: Text('New downloads use this location. Existing downloads stay where they are.'),
+              ),
+              for (final location in locations)
+                ListTile(
+                  autofocus: location.path == current ||
+                      (!locations.any((entry) => entry.path == current) && location.path == internal.path),
+                  leading: Icon(location.path == current ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                  title: Text(location.label),
+                  subtitle: location.path == internal.path ? null : Text(location.path),
+                  onTap: () => Navigator.of(dialogContext).pop(location),
+                ),
+              if (locations.length == 1)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 8, 24, 12),
+                  child: Text('No removable storage is available. Insert a microSD card to use it.'),
+                ),
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        );
+        if (choice == null || !context.mounted) return;
+        try {
+          // The card may have been removed while the dialog was open.
+          await verifyDownloadStorage(Directory(choice.path));
+          if (!context.mounted) return;
+          await ref.read(clientSettingsProvider.notifier).setSyncPath(
+                choice.path == internal.path ? null : choice.path,
+              );
+        } catch (_) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Storage unavailable or not writable. No location was changed.')),
+            );
+          }
+        }
+      },
     );
   }
 }

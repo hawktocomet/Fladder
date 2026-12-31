@@ -126,7 +126,8 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
 
     final fullScreenChildRoute = fullScreenRoutes.contains(context.router.current.name);
 
-    final drawer = !showAudioFullScreen && homeRoutes.any((element) => element.name.contains(currentLocation))
+    final drawer = !showAudioFullScreen &&
+        (isLibraryPaneRoute(currentLocation) || homeRoutes.any((element) => element.name.contains(currentLocation)))
         ? NestedNavigationDrawer(
             toggleExpanded: (value) => _key.currentState?.closeDrawer(),
             views: views,

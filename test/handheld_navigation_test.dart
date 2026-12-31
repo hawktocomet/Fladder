@@ -8,6 +8,10 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
 import 'package:fladder/widgets/shared/ensure_visible.dart';
+import 'package:fladder/widgets/shared/back_intent_dpad.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/routes/library_browse_route.dart';
 import 'package:fladder/widgets/shared/focus_row.dart';
 import 'package:fladder/widgets/shared/grid_focus_traveler.dart';
 
@@ -32,6 +36,60 @@ Widget harness(Widget child) => ProviderScope(
 );
 
 void main() {
+  test('only library routes expose the library pane back action', () {
+    expect(isLibraryPaneRoute(LibraryRoute.name), isTrue);
+    expect(isLibraryPaneRoute(LibraryBrowseRoute.name), isTrue);
+    expect(isLibraryPaneRoute(DetailsRoute.name), isFalse);
+    expect(isLibraryPaneRoute(SettingsRoute.name), isFalse);
+  });
+
+  testWidgets('B and Android controller Escape focus the side pane without changing route', (tester) async {
+    final sidebar = FocusNode(debugLabel: 'library navigation');
+    final downloads = FocusNode(debugLabel: 'downloads navigation');
+    final poster = FocusNode(debugLabel: 'poster');
+    addTearDown(() {
+      lastMainFocus = null;
+      sidebar.dispose();
+      downloads.dispose();
+      poster.dispose();
+    });
+    await tester.pumpWidget(harness(
+      BackIntentDpad(
+        onControllerBack: () => focusLibraryNavigationPane(sidebar),
+        child: Row(
+          children: [
+            FocusTraversalGroup(
+              policy: ReadingOrderTraversalPolicy(),
+              child: Column(children: [
+                TextButton(focusNode: sidebar, onPressed: () {}, child: const Text('Library')),
+                TextButton(focusNode: downloads, onPressed: () {}, child: const Text('Downloads')),
+              ]),
+            ),
+            FocusTraversalGroup(
+              policy: ReadingOrderTraversalPolicy(),
+              child: TextButton(focusNode: poster, onPressed: () {}, child: const Text('Movie')),
+            ),
+          ],
+        ),
+      ),
+    ));
+    for (final key in [LogicalKeyboardKey.gameButtonB, LogicalKeyboardKey.escape]) {
+      poster.requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(sidebar.hasFocus, isTrue);
+      expect(lastMainFocus, same(poster));
+      expect(find.text('Movie'), findsOneWidget);
+      expect(focusLibraryNavigationPane(sidebar), isFalse);
+    }
+    downloads.requestFocus();
+    await tester.pumpAndSettle();
+    expect(focusLibraryNavigationPane(sidebar), isFalse);
+    expect(downloads.hasFocus, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('reveal moves the minimum distance and leaves visible targets alone', () {
     expect(nearestRevealOffset(100, 250, 20), 100);
     expect(nearestRevealOffset(100, 550, 250), 250);

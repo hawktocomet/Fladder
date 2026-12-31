@@ -72,7 +72,7 @@ class SideNavigationRail extends ConsumerWidget {
 
     final fullScreenChildRoute = fullScreenRoutes.contains(context.router.current.name);
 
-    final hasOverlay = AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual ||
+    final hasOverlay = isLibraryPaneRoute(currentLocation) || AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual ||
         homeRoutes.any((element) => element.name.contains(context.router.current.name));
 
     final useBlurredBackground = ref.watch(clientSettingsProvider.select(
@@ -247,7 +247,7 @@ class _RailTraversalPolicy extends ReadingOrderTraversalPolicy {
       return false;
     }
     if (direction == toMainDirection) {
-      if (lastMainFocus != null && _isLaidOut(lastMainFocus!)) {
+      if (lastMainFocus != null && lastMainFocus!.canRequestFocus && _isLaidOut(lastMainFocus!)) {
         lastMainFocus!.requestFocus();
         return true;
       } else {

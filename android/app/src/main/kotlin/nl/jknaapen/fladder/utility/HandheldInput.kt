@@ -60,7 +60,8 @@ class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
     fun mapKey(event: KeyEvent, playback: Boolean = false): KeyEvent {
         val mapped = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER
-            KeyEvent.KEYCODE_BUTTON_B -> KeyEvent.KEYCODE_BACK
+            // Flutter must see B as a focus-aware key; Android BACK bypasses Flutter focus.
+            KeyEvent.KEYCODE_BUTTON_B -> if (playback) KeyEvent.KEYCODE_BACK else KeyEvent.KEYCODE_ESCAPE
             KeyEvent.KEYCODE_BUTTON_START -> if (playback) KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE else event.keyCode
             else -> event.keyCode
         }

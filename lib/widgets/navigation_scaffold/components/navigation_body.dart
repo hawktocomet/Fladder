@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/routes/library_browse_route.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
@@ -39,7 +41,9 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
 
   @override
   Widget build(BuildContext context) {
-    final hasOverlay = AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual ||
+    final route = widget.currentLocation;
+    final isLibrary = isLibraryPaneRoute(route);
+    final hasOverlay = isLibrary || AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual ||
         homeRoutes.any((element) => element.name.contains(context.router.current.name));
 
     ref.listen(
@@ -61,14 +65,18 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
     final newTVLayout = AdaptiveLayout.viewSizeOf(context) >= ViewSize.television &&
         ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
 
+    final viewSize = AdaptiveLayout.layoutOf(context);
+    final hasSidePane = viewSize != ViewSize.phone && !newTVLayout && hasOverlay;
+    final selectedIndex = isLibrary ? 0 : widget.currentIndex;
     return BackIntentDpad(
+      onControllerBack: isLibrary && hasSidePane ? () => focusLibraryNavigationPane(navBarNode) : null,
       child: FocusTraversalGroup(
         policy: GlobalFallbackTraversalPolicy(fallbackNode: navBarNode),
         child: switch (AdaptiveLayout.layoutOf(context)) {
           ViewSize.phone => paddedChild(),
           ViewSize.tablet => hasOverlay
               ? SideNavigationRail(
-                  currentIndex: widget.currentIndex,
+                  currentIndex: selectedIndex,
                   destinations: widget.destinations,
                   currentLocation: widget.currentLocation,
                   child: paddedChild(),
@@ -77,14 +85,14 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
               : paddedChild(),
           ViewSize.desktop || ViewSize.television => newTVLayout
               ? TopNavigationBar(
-                  currentIndex: widget.currentIndex,
+                  currentIndex: selectedIndex,
                   destinations: widget.destinations,
                   currentLocation: widget.currentLocation,
                   child: paddedChild(),
                   scaffoldKey: widget.drawerKey,
                 )
               : SideNavigationRail(
-                  currentIndex: widget.currentIndex,
+                  currentIndex: selectedIndex,
                   destinations: widget.destinations,
                   currentLocation: widget.currentLocation,
                   child: paddedChild(),
@@ -116,6 +124,21 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
 }
 
 FocusNode? lastMainFocus;
+
+bool isLibraryPaneRoute(String name) => name == LibraryRoute.name || name == LibraryBrowseRoute.name;
+
+/// Back from library content returns to the definitions in the side pane,
+/// without changing the loaded library or losing the current poster position.
+bool focusLibraryNavigationPane(FocusNode sidebar) {
+  final current = FocusManager.instance.primaryFocus;
+  if (current == null || current == sidebar || !sidebar.canRequestFocus ||
+      sidebar.context?.mounted != true) return false;
+  final group = FocusTraversalGroup.maybeOfNode(sidebar);
+  if (group == null || FocusTraversalGroup.maybeOfNode(current) == group) return false;
+  lastMainFocus = current;
+  sidebar.requestFocus();
+  return true;
+}
 
 class GlobalFallbackTraversalPolicy extends ReadingOrderTraversalPolicy {
   final FocusNode fallbackNode;

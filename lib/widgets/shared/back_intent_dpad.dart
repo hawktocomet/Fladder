@@ -16,7 +16,8 @@ final backKeys = {
 
 class BackIntentDpad extends StatelessWidget {
   final Widget child;
-  const BackIntentDpad({required this.child, super.key});
+  final bool Function()? onControllerBack;
+  const BackIntentDpad({required this.child, this.onControllerBack, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +48,11 @@ class BackIntentDpad extends StatelessWidget {
             return KeyEventResult.handled;
           }
 
+          if ((event.logicalKey == LogicalKeyboardKey.gameButtonB ||
+                  event.logicalKey == LogicalKeyboardKey.escape) &&
+              onControllerBack?.call() == true) {
+            return KeyEventResult.handled;
+          }
           context.maybePop();
           return KeyEventResult.handled;
         },
