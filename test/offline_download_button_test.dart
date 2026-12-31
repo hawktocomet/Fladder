@@ -98,7 +98,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.byWidgetPredicate((widget) => widget is FilledButton), findsOneWidget);
     expect(find.text('Download movie'), findsOneWidget);
     stream.add(null);
     await tester.pump();
