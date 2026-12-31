@@ -6,7 +6,7 @@ This fork retains the upstream GPL-3.0 license, Jellyfin API, authentication, me
 ## Scope
 
 - Launch to Library; legacy dashboard path redirects to Library. The dashboard source is retained but unreachable through the client navigation.
-- Actual Jellyfin libraries appear as tiles. Opening a library fetches its immediate children directly with no saved filters or facet queries. The library title replaces the search field; tap Search only when needed. No homepage feeds or per-library recommendation queries.
+- Actual Jellyfin libraries appear as tiles. Opening a library uses a dedicated browse route with no search box and no saved filters or facet queries. Movie, TV, music, and book libraries query their descendant media (movies, series, albums, books, etc.), with a same-library recursive fallback on empty results. Filesystem-style folders keep direct child navigation. Global search remains available separately. No homepage feeds or per-library recommendation queries.
 - Downloads is a top-level management destination while connected to Jellyfin. When Jellyfin cannot be reached, Library becomes Offline Library and shows only completed, locally stored media for the current account. Reconnect automatically restores the online library; reachability is checked on network change and every 20 seconds. Labeled download buttons on movie, show, season, and episode pages are reachable with the controller. New downloads still honor the Jellyfin account and item permissions. Its existing download storage, file handling and player integration are preserved.
 - Search, filters and management remain available, with filters collapsed initially. Settings is reduced to the server URL, optional local server URL, read-only download location, and account switching; player, interface, profile, and administration pages are not in the settings navigation.
 - Android Native (ExoPlayer) is always selected on Android, including for existing users, because player-engine selection is no longer exposed.
@@ -22,7 +22,7 @@ Use pinned Flutter from `.fvmrc`, Java 21, Android SDK platform 37 and the proje
 flutter pub get
 flutter analyze --no-fatal-infos --no-fatal-warnings
 flutter test test/handheld_focus_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart
-flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.2
+flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.3
 ```
 
 The `Fladder Lite Android` workflow builds an ARM64 APK and uploads its checksum. A release build uses the upstream key.properties if supplied; without it, the build uses the Android debug signing key for this test preview. CI debug keys may differ between runs, so later APKs might require uninstall/reinstall. Do not uninstall the original Fladder. A persistent fork signing key is needed before distributing production upgrades.

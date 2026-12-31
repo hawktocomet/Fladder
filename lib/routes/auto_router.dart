@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/routes/library_browse_route.dart';
 import 'package:fladder/screens/login/lock_screen.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
 
@@ -82,6 +83,7 @@ final List<AutoRoute> homeRoutes = [
 ];
 
 final List<AutoRoute> detailsRoutes = [
+  AutoRoute(page: LibraryBrowseRoute.page, path: 'browse/:libraryId', usesPathAsKey: true),
   AutoRoute(page: DetailsRoute.page, path: 'details'),
   AutoRoute(page: PhotoViewerRoute.page, path: "album"),
   AutoRoute(

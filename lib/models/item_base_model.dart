@@ -32,6 +32,8 @@ import 'package:fladder/models/items/watched_state.dart';
 import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/routes/library_browse_route.dart';
+import 'package:fladder/models/view_model.dart';
 import 'package:fladder/screens/details_screens/album_detail_screen.dart';
 import 'package:fladder/screens/details_screens/artist_detail_screen.dart';
 import 'package:fladder/screens/details_screens/book_detail_screen.dart';
@@ -198,11 +200,7 @@ class ItemBaseModel with ItemBaseModelMappable {
   Future<void> navigateTo(BuildContext context, {WidgetRef? ref, Object? tag}) async {
     switch (this) {
       case FolderModel _:
-        LibrarySearchRoute(parentId: [id])
-            .withFilter(
-              CollectionType.folders.defaultFilters,
-            )
-            .push(context);
+        LibraryBrowseRoute(ViewModel.createEmpty(id, CollectionType.folders).copyWith(name: name)).push(context);
         break;
       case BoxSetModel _:
       case PlaylistModel _:

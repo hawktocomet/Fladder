@@ -12,6 +12,7 @@ import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/routes/library_browse_route.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/screens/shared/nested_bottom_appbar.dart';
@@ -87,7 +88,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
       // browsing/download management with the offline library as needed.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !ref.read(offlineStateProvider)) return;
-        if ({LibrarySearchRoute.name, SyncedRoute.name}.contains(widget.currentRouteName)) {
+        if ({LibraryBrowseRoute.name, LibrarySearchRoute.name, SyncedRoute.name}.contains(widget.currentRouteName)) {
           HomeTabs.library.navigate(context);
         }
       });

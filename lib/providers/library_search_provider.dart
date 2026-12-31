@@ -66,6 +66,22 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   ViewModel? _browseView;
   bool browseFailed = false;
+  bool _browseFallback = false;
+
+  // A Jellyfin Movies/TV/Music view is a virtual folder, not necessarily the
+  // physical directory containing the media. Match Jellyfin's media-library
+  // semantics: traverse descendants and select the collection's top-level
+  // media kind (e.g. Series, never its seasons and episodes).
+  List<BaseItemKind>? _browseKinds(ViewModel view) => switch (view.collectionType) {
+        CollectionType.movies => [BaseItemKind.movie],
+        CollectionType.tvshows => [BaseItemKind.series],
+        CollectionType.music => [BaseItemKind.musicalbum],
+        CollectionType.books => [BaseItemKind.book],
+        CollectionType.musicvideos => [BaseItemKind.musicvideo],
+        CollectionType.boxsets => [BaseItemKind.boxset],
+        CollectionType.playlists => [BaseItemKind.playlist],
+        _ => null,
+      };
 
   // A real library is already known from the Library screen. Do not re-discover
   // it through the search API or wait for facets/saved filters before showing items.
@@ -73,6 +89,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     if (!mounted || loading) return;
     loading = true;
     browseFailed = false;
+    _browseFallback = false;
     if (_browseView?.id != view.id) {
       _browseView = view;
       state = const LibrarySearchModel(
@@ -92,16 +109,18 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final startIndex = state.lastIndices[view.id] ?? 0;
     final filters = state.filters;
     final search = filters.searchQuery.trim();
-    // Omit empty filters entirely; a normal browse requests only this parent's
-    // immediate children, including folders and leaf items with zero children.
+    // Always scope the request to the selected Jellyfin library. No search term
+    // or saved filters are required to retrieve the complete movie/show list.
     List<T>? nonEmpty<T>(List<T> values) => values.isEmpty ? null : values;
     try {
-      final response = await api.itemsGet(
+      final explicitKinds = nonEmpty(filters.types.included.expand((type) => type.dtoKind).toList());
+      final collectionKinds = _browseKinds(view);
+      Future<Response<ServerQueryResult>> fetch({required bool fallback}) => api.itemsGet(
         parentId: view.id,
         startIndex: startIndex,
         limit: pageSize,
         searchTerm: search.isEmpty ? null : search,
-        recursive: search.isNotEmpty || filters.recursive == true,
+        recursive: fallback || collectionKinds != null || search.isNotEmpty || filters.recursive == true,
         sortBy: filters.sortingOption.toSortBy,
         sortOrder: [filters.sortOrder.sortOrder],
         genres: nonEmpty(filters.genres.included),
@@ -109,7 +128,8 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         years: nonEmpty(filters.years.included),
         officialRatings: nonEmpty(filters.officialRatings.included),
         studioIds: nonEmpty(filters.studios.included.map((studio) => studio.id).toList()),
-        includeItemTypes: nonEmpty(filters.types.included.expand((type) => type.dtoKind).toList()),
+        includeItemTypes: explicitKinds ?? (fallback ? null : collectionKinds),
+        isMissing: false,
         filters: nonEmpty(filters.itemFilters.included),
         isFavorite: filters.favourites,
         collapseBoxSetItems: false,
@@ -127,7 +147,22 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
           ItemFields.customrating,
         ],
       );
+      var response = await fetch(fallback: _browseFallback);
       if (!mounted) return;
+      // Some mixed or customized server libraries do not report the expected
+      // item kind. Try a recursive, untyped listing with the SAME parent id
+      // before declaring the library empty. Continue subsequent pages in that
+      // mode, so pagination never switches results mid-stream.
+      if (!_browseFallback &&
+          startIndex == 0 &&
+          search.isEmpty &&
+          explicitKinds == null &&
+          response.isSuccessful &&
+          response.body?.items.isEmpty == true) {
+        _browseFallback = true;
+        response = await fetch(fallback: true);
+        if (!mounted) return;
+      }
       final page = response.body;
       if (!response.isSuccessful || page == null) {
         throw StateError('Library request failed: ${response.statusCode}');
