@@ -7,6 +7,10 @@ plugins {
 
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = file('key.properties')
+// CI release builds must never silently fall back to an ephemeral debug key.
+if (System.getenv('GITHUB_ACTIONS') == 'true' && gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') } && !keystorePropertiesFile.exists()) {
+    throw new GradleException('Permanent release signing configuration is missing')
+}
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
@@ -71,6 +75,9 @@ android {
     signingConfigs {
         release {
             storeFile file('keystore.jks')
+            if (keystoreProperties['storeType']) {
+                storeType keystoreProperties['storeType']
+            }
             keyAlias keystoreProperties['keyAlias']
             keyPassword keystoreProperties['keyPassword']
             storePassword keystoreProperties['storePassword']

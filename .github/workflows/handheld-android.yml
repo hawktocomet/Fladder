@@ -18,6 +18,16 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Require permanent signing secrets
+        env:
+          KEYSTORE: ${{ secrets.FLADDER_SIGNING_KEYSTORE }}
+          PASSWORD: ${{ secrets.FLADDER_SIGNING_PASSWORD }}
+          CERT_SHA256: ${{ secrets.FLADDER_SIGNING_CERT_SHA256 }}
+        run: |
+          if [[ -z "$KEYSTORE" || -z "$PASSWORD" || -z "$CERT_SHA256" ]]; then
+            echo "::error::Permanent Android signing secrets are missing. Run scripts/setup_android_signing.sh on the owner's computer, then rerun the failed job."
+            exit 1
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
@@ -46,13 +56,47 @@ jobs:
           sdkmanager --list --channel=3 > /tmp/android-sdk-packages.txt
           grep "platforms;android-" /tmp/android-sdk-packages.txt || true
           sdkmanager "platforms;android-37.0"
+      - name: Prepare permanent Android signing
+        env:
+          KEYSTORE: ${{ secrets.FLADDER_SIGNING_KEYSTORE }}
+          PASSWORD: ${{ secrets.FLADDER_SIGNING_PASSWORD }}
+          CERT_SHA256: ${{ secrets.FLADDER_SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > android/app/keystore.jks
+          export FLADDER_KEY_PASSWORD="$PASSWORD"
+          actual="$(keytool -exportcert -keystore android/app/keystore.jks -alias fladder-lite -storepass:env FLADDER_KEY_PASSWORD | sha256sum | cut -d ' ' -f1)"
+          if [[ "$actual" != "$CERT_SHA256" ]]; then
+            echo "::error::Keystore does not match the permanent signing certificate."
+            exit 1
+          fi
+          printf 'keyAlias=fladder-lite\nstoreType=PKCS12\nstorePassword=%s\nkeyPassword=%s\n' "$PASSWORD" "$PASSWORD" > android/app/key.properties
       - name: Build ARM64 test APK
         run: |
           flutter build apk --release --flavor production --target-platform android-arm64 \
-            --build-name=0.12.1-lite.6 --build-number="${{ github.run_number }}"
+            --build-name=0.12.1-lite.7 --build-number="${{ github.run_number }}"
           mkdir -p artifacts
           cp build/app/outputs/flutter-apk/app-production-release.apk artifacts/Fladder-Lite-arm64.apk
-          (cd artifacts && sha256sum Fladder-Lite-arm64.apk > SHA256SUMS)
+      - name: Verify permanent APK signing certificate
+        env:
+          CERT_SHA256: ${{ secrets.FLADDER_SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          apk=artifacts/Fladder-Lite-arm64.apk
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          test -n "$apksigner"
+          verification="$("$apksigner" verify --verbose --print-certs "$apk")"
+          actual="$(printf '%s\n' "$verification" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          if [[ "$actual" != "$CERT_SHA256" ]]; then
+            echo "::error::APK certificate mismatch. Refusing to publish."
+            exit 1
+          fi
+          printf '%s\n' "$actual" > artifacts/SIGNING_CERT_SHA256
+          (cd artifacts && sha256sum Fladder-Lite-arm64.apk SIGNING_CERT_SHA256 > SHA256SUMS)
+      - name: Remove private signing files
+        if: always()
+        run: rm -f android/app/keystore.jks android/app/key.properties
       - uses: actions/upload-artifact@v4
         with:
           name: Fladder-Lite-Android-arm64
@@ -81,9 +125,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create handheld-preview-6 \
+          gh release create handheld-preview-7 \
             --target "$GITHUB_SHA" \
-            --title "Fladder Lite v0.12.1 — Handheld Preview 6" \
+            --title "Fladder Lite v0.12.1 — Handheld Preview 7" \
             --prerelease \
-            --notes "Preview 5 plus selectable Android internal or removable app-specific download storage and B-to-library-sidebar navigation. Existing files remain where they are; newly downloaded items use the selected mounted location. Storage availability is checked without silently falling back. Right restores the last focused poster. Automated checks passed; physical SD card and Retroid controller testing remain required. CI debug signing may prevent updating an earlier preview in place; do not uninstall an existing installation with downloads just to test." \
-            release-files/Fladder-Lite-arm64.apk release-files/SHA256SUMS
+            --notes "Preview 6 functionality with a permanent Android release signing key. This is the first permanently signed preview. Earlier previews were signed with ephemeral CI debug keys; if Android rejects updating from Preview 6, back up anything important and uninstall only if you accept losing the app's local data. Future releases using this same key can update in place. The build verifies the signing certificate before publishing. Automated checks passed; in-place update validation on an Android device remains required." \
+            release-files/Fladder-Lite-arm64.apk release-files/SHA256SUMS release-files/SIGNING_CERT_SHA256

@@ -23,10 +23,13 @@ Use pinned Flutter from `.fvmrc`, Java 21, Android SDK platform 37 and the proje
 flutter pub get
 flutter analyze --no-fatal-infos --no-fatal-warnings
 flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart test/download_storage_test.dart
-flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.6
+flutter build apk --release --flavor production --target-platform android-arm64 --build-name=0.12.1-lite.7
 ```
 
-The `Fladder Lite Android` workflow builds an ARM64 APK and uploads its checksum. A release build uses the upstream key.properties if supplied; without it, the build uses the Android debug signing key for this test preview. CI debug keys may differ between runs, so later APKs might require uninstall/reinstall. Do not uninstall the original Fladder. A persistent fork signing key is needed before distributing production upgrades.
+
+The `Fladder Lite Android` workflow builds an ARM64 APK, verifies its signing certificate, and publishes the APK, checksum and certificate fingerprint. Preview 7 establishes a persistent release signing identity. No CI release may fall back to a debug signing key. To set this up, the repository owner must run `scripts/setup_android_signing.sh` on a trusted computer with GitHub CLI, JDK and OpenSSL installed. The script creates a single private key locally (outside the repository), uploads three encrypted Actions secrets, and refuses to overwrite existing configuration. Back up the private key and password securely; losing them permanently prevents ordinary in-place Android upgrades. Do not commit or share them.
+
+Preview 6 and earlier CI APKs used ephemeral debug keys. Preview 7 may require one final reinstall if Android reports a signing mismatch; uninstalling erases app-local settings and downloads (including app-specific SD files). Later APKs signed by the same permanent key can upgrade in place, assuming an increasing version code and the same application ID. Do not uninstall the original Fladder. Test upgrades from one permanently signed preview to the next on the Retroid before calling the process physically validated.
 
 ## Retroid acceptance checklist
 
