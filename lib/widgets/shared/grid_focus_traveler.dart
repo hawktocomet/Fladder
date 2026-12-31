@@ -56,6 +56,10 @@ class _GridFocusTravelerState extends ConsumerState<GridFocusTraveler> {
       focusNode: gridNode,
       canRequestFocus: false,
       skipTraversal: true,
+      // This Focus wraps a SliverGrid, not a RenderBox. The default semantics
+      // wrapper is a RenderBox and makes a populated library fail layout.
+      // Each individual poster still supplies its own focus semantics.
+      includeSemantics: false,
       child: FocusTraversalGroup(
         policy: GridFocusTravelerPolicy(
           gridNode: gridNode,
