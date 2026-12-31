@@ -1,5 +1,5 @@
 import 'package:chopper/chopper.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +15,7 @@ import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
+import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/routes/library_browse_route.dart';
 import 'package:fladder/screens/library/library_browse_screen.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
@@ -195,7 +196,8 @@ void main() {
             syncedItemProvider(item).overrideWith((ref) => Stream.value(null)),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          locale: const Locale('en'),
           supportedLocales: AppLocalizations.supportedLocales,
           home: AdaptiveLayout(
             data: const AdaptiveLayoutModel(
