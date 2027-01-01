@@ -69,7 +69,7 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
     final hasSidePane = viewSize != ViewSize.phone && !newTVLayout && hasOverlay;
     final selectedIndex = isLibrary ? 0 : widget.currentIndex;
     return BackIntentDpad(
-      onControllerBack: isLibrary && hasSidePane ? () => focusLibraryNavigationPane(navBarNode) : null,
+      onControllerBack: (isLibrary || route == FavouritesRoute.name) && hasSidePane ? () => focusLibraryNavigationPane(navBarNode) : null,
       child: FocusTraversalGroup(
         policy: GlobalFallbackTraversalPolicy(fallbackNode: navBarNode),
         child: switch (AdaptiveLayout.layoutOf(context)) {

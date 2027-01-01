@@ -94,7 +94,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
       // browsing/download management with the offline library as needed.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !ref.read(offlineStateProvider)) return;
-        if ({LibraryBrowseRoute.name, LibrarySearchRoute.name, SyncedRoute.name}.contains(widget.currentRouteName)) {
+        if ({LibraryBrowseRoute.name, LibrarySearchRoute.name, SyncedRoute.name, FavouritesRoute.name}.contains(widget.currentRouteName)) {
           HomeTabs.library.navigate(context);
         }
       });
@@ -121,8 +121,12 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
     final calculatedBottomViewPadding =
         showPlayerBar ? floatingPlayerHeight(context) + bottomViewPadding : bottomViewPadding;
 
-    final currentTab =
-        HomeTabs.values.elementAtOrNull(currentIndex.clamp(0, HomeTabs.values.length - 1)) ?? HomeTabs.library;
+    final currentTab = switch (widget.currentRouteName) {
+      FavouritesRoute.name => HomeTabs.favorites,
+      SyncedRoute.name => HomeTabs.sync,
+      SeerrRoute.name => HomeTabs.seerr,
+      _ => HomeTabs.library,
+    };
 
     final fullScreenChildRoute = fullScreenRoutes.contains(context.router.current.name);
 

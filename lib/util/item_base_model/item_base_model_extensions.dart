@@ -23,6 +23,7 @@ import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:fladder/providers/music_dashboard_provider.dart';
 import 'package:fladder/providers/pending_items_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/providers/lite_favorites_policy.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/collections/add_to_collection.dart';
@@ -353,7 +354,7 @@ extension ItemBaseModelExtensions on ItemBaseModel {
             },
           ),
       ],
-      if (!exclude.contains(ItemActions.setFavorite))
+      if (!liteEpisodeOrSeason(this) && !exclude.contains(ItemActions.setFavorite))
         ItemActionButton(
           icon: Icon(userData.isFavourite ? IconsaxPlusLinear.heart_remove : IconsaxPlusLinear.heart_add),
           action: () async {

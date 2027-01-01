@@ -18,6 +18,7 @@ import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/models/items/playlist_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/providers/library_search_provider.dart';
+import 'package:fladder/providers/lite_browse_preferences.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/shared/media/poster_list_item.dart';
@@ -59,16 +60,68 @@ class LibraryViews extends ConsumerWidget {
   final GroupBy groupByType;
   final Function(ItemBaseModel)? onPressed;
   final Set<ItemActions> excludeActions = const {ItemActions.openParent};
-  const LibraryViews({required this.items, required this.groupByType, this.onPressed, super.key});
+  final LiteLayout? liteLayout;
+  const LibraryViews({required this.items, required this.groupByType, this.onPressed, this.liteLayout, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (liteLayout != null) return _liteGrid(context, ref);
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       sliver: SliverAnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
         child: _getWidget(context, ref),
       ),
+    );
+  }
+
+  Widget _liteGrid(BuildContext context, WidgetRef ref) {
+    final provider = ref.read(librarySearchProvider(key!).notifier);
+    final sort = ref.watch(librarySearchProvider(key!).select((state) => state.filters.sortingOption));
+    final layout = liteLayout!;
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final columns = layout.columns(constraints.crossAxisExtent);
+        return GridFocusTraveler(
+          itemCount: items.length,
+          crossAxisCount: columns,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 8,
+            childAspectRatio: items.getMostCommonType.aspectRatio,
+            mainAxisExtent: layout == LiteLayout.list ? 96 : null,
+          ),
+          itemBuilder: (context, _, index) {
+            final item = items[index];
+            if (layout == LiteLayout.list) {
+              return PosterListItem(
+                key: ValueKey(item.id),
+                poster: item,
+                subTitle: item.subTitle(sort),
+                showLiteIndicators: true,
+                excludeActions: excludeActions,
+                onUserDataChanged: provider.updateUserData,
+                onItemRemoved: (oldItem) => provider.removeFromPosters([oldItem.id]),
+                onItemUpdated: provider.updateItem,
+              );
+            }
+            return PosterWidget(
+              key: ValueKey(item.id),
+              poster: item,
+              maxLines: 2,
+              showSyncStatus: true,
+              excludeActions: excludeActions,
+              onUserDataChanged: provider.updateUserData,
+              onItemRemoved: (oldItem) => provider.removeFromPosters([oldItem.id]),
+              onItemUpdated: provider.updateItem,
+              onFocusChanged: (focused) {
+                if (focused) context.ensureVisible();
+              },
+            );
+          },
+        );
+      },
     );
   }
 

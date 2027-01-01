@@ -79,6 +79,14 @@ class HomeScreen extends ConsumerWidget {
         route: const LibraryRoute(),
         action: () => HomeTabs.library.navigate(context),
       ),
+      if (!offline)
+        DestinationModel(
+          label: context.localized.favorites,
+          icon: Icon(HomeTabs.favorites.icon),
+          selectedIcon: Icon(HomeTabs.favorites.selectedIcon),
+          route: const FavouritesRoute(),
+          action: () => HomeTabs.favorites.navigate(context),
+        ),
       if (!offline && !kIsWeb)
         DestinationModel(
           label: context.localized.downloadsTitle,

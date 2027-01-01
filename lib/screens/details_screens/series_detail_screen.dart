@@ -9,19 +9,13 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/providers/items/series_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_poster_row.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
 import 'package:fladder/screens/syncing/widgets/offline_download_button.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
-import 'package:fladder/screens/shared/media/episode_posters.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
-import 'package:fladder/screens/shared/media/external_urls.dart';
-import 'package:fladder/screens/shared/media/people_row.dart';
-import 'package:fladder/screens/shared/media/poster_row.dart';
-import 'package:fladder/screens/shared/media/season_row.dart';
+import 'package:fladder/screens/library/lite_season_episode_views.dart';
 import 'package:fladder/screens/shared/media/special_features_row.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
@@ -31,7 +25,6 @@ import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/router_extension.dart';
 import 'package:fladder/widgets/shared/ensure_visible.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/selectable_icon_button.dart';
 
 class SeriesDetailScreen extends ConsumerStatefulWidget {
@@ -123,42 +116,13 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                       selectedIcon: IconsaxPlusBold.tick_circle,
                       icon: IconsaxPlusLinear.tick_circle,
                     ),
-                    SelectableIconButton(
-                      onPressed: () {
-                        showBottomSheetPill(
-                          context: detailsContext,
-                          item: details,
-                          content: (context, scrollController) => ListView(
-                            controller: scrollController,
-                            shrinkWrap: true,
-                            children: details.generateActions(detailsContext, ref, exclude: {
-                              ItemActions.openParent,
-                              ItemActions.details
-                            }).listTileItems(context, useIcons: true),
-                          ),
-                        );
-                      },
-                      selected: false,
-                      refreshOnEnd: false,
-                      icon: IconsaxPlusLinear.more,
-                    ),
                   ],
                 ),
                 padding: padding,
-                originalTitle: details.originalTitle,
-                productionYear: details.overview.yearAired.toString(),
-                runTime: details.overview.runTime,
-                studios: details.overview.studios,
+                productionYear: details.overview.yearAired?.toString(),
                 officialRating: details.overview.parentalRating,
-                genres: details.overview.genreItems,
-                onGenreClicked: (genre) {
-                  final itemViewId = details.parentId ?? "";
-                  LibrarySearchRoute(
-                    parentId: [itemViewId],
-                    genres: {genre.name: true},
-                  ).push(context);
-                },
-                mediaStreamHelper: currentEpisode?.mediaStreams != null
+                versionOnly: true,
+                mediaStreamHelper: (currentEpisode?.mediaStreams.versionStreams.length ?? 0) > 1
                     ? MediaStreamHelper(
                         mediaStream: currentEpisode!.mediaStreams,
                         onItemChanged: (changed) {
@@ -169,7 +133,6 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                         },
                       )
                     : null,
-                communityRating: details.overview.communityRating,
               ),
               if (details.overview.summary.isNotEmpty)
                 Padding(
@@ -185,69 +148,16 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     );
                   }),
                 ),
-              if (details.availableEpisodes?.isNotEmpty ?? false)
-                Builder(builder: (context) {
-                  return EpisodePosters(
-                    contentPadding: padding,
-                    selectedEpisode: currentEpisode,
-                    seasons: details.seasons ?? [],
-                    titleActionsPosition:
-                        AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? null : VerticalDirection.down,
-                    label: context.localized.episode(details.availableEpisodes?.length ?? 2),
-                    revealAlignment: 0.8,
-                    onEpisodeTap: (action, episode) async {
-                      action();
-                    },
-                    playEpisode: (episode) async {
-                      await episode.play(
-                        context,
-                        ref,
-                      );
-                      ref.read(providerId.notifier).fetchDetails(widget.item);
-                    },
-                    episodes: details.availableEpisodes ?? [],
-                  );
-                }),
               if (details.seasons?.isNotEmpty ?? false)
-                SeasonsRow(
-                  contentPadding: padding,
-                  seasons: details.seasons,
-                ),
-              if (details.overview.people.isNotEmpty)
-                PeopleRow(
-                  people: details.overview.people,
-                  contentPadding: padding,
-                ),
+                LiteSeasons(seasons: details.seasons!, padding: padding),
+              // Some servers expose episodes without season containers.
+              if ((details.seasons?.isEmpty ?? true) && (details.availableEpisodes?.isNotEmpty ?? false))
+                LiteEpisodes(episodes: details.availableEpisodes!, padding: padding),
               if (details.specialFeatures?.isNotEmpty ?? false)
                 SpecialFeaturesRow(
                     contentPadding: padding,
                     label: detailsContext.localized.specialFeature(details.specialFeatures?.length ?? 2),
                     specialFeatures: details.specialFeatures ?? []),
-              if (details.related.isNotEmpty)
-                PosterRow(
-                  posters: details.related,
-                  contentPadding: padding,
-                  label: detailsContext.localized.related,
-                ),
-              if (details.seerrRecommended.isNotEmpty)
-                SeerrPosterRow(
-                  posters: details.seerrRecommended,
-                  label: "${detailsContext.localized.discover} ${detailsContext.localized.recommended.toLowerCase()}",
-                  contentPadding: padding,
-                ),
-              if (details.seerrRelated.isNotEmpty)
-                SeerrPosterRow(
-                  posters: details.seerrRelated,
-                  label: "${detailsContext.localized.discover} ${detailsContext.localized.related.toLowerCase()}",
-                  contentPadding: padding,
-                ),
-              if (details.overview.externalUrls?.isNotEmpty == true)
-                Padding(
-                  padding: padding,
-                  child: ExternalUrlsRow(
-                    urls: details.overview.externalUrls,
-                  ),
-                )
             ].addPadding(const EdgeInsets.symmetric(vertical: 16))
           : [],
     );

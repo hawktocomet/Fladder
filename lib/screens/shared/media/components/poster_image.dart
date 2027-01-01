@@ -9,6 +9,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/providers/pending_items_provider.dart';
+import 'package:fladder/providers/lite_favorites_policy.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
 import 'package:fladder/screens/shared/media/components/poster_overlays.dart';
@@ -149,7 +150,7 @@ class PosterImage extends ConsumerWidget {
               ),
             ),
           BottomOverlaysContainer(
-            showFavourite: poster.userData.isFavourite,
+            showFavourite: !liteEpisodeOrSeason(poster) && poster.userData.isFavourite,
             showProgress: true,
             progress: poster.progress,
             itemType: poster.type,

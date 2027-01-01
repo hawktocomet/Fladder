@@ -52,3 +52,12 @@ Preview 6 and earlier CI APKs used ephemeral debug keys. Preview 7 may require o
 11. Preview 10: test the direct Audio, Subtitles and Aspect buttons with touch and D-pad, including long track lists, selection, and B to dismiss. Confirm first A only reveals, Start does not reveal the UI, and menus do not time out. Verify L2/R2 work with online and downloaded-only queues and do not double-skip, including first/last item. Check both Retroid displays. Confirm the new app name and release link; update in place without clearing data.
 
 Actual device validation is required before calling this a stable release.
+
+
+### Preview 11 validation
+
+- Verify the visible Grid / Compact / List button at collections, inside each library, on Favorites, seasons, episodes and the Offline Library. Defaults are artwork grids except episodes, which start in thumbnail list view. Independent view choices persist across restarts.
+- Verify A–Z, Newest and Year on individual libraries, Favorites and Offline Library without searching; large favorites collections paginate. Check switching views does not trigger server queries.
+- Favorite/unfavorite a movie and a series, from details and item actions. Favorites must list those whole works only. Do not delete pre-existing Jellyfin episode/season favorites. B should return to the side pane on library and Favorites grids.
+- Open a show, season and episode; check backdrop/logo/cover/thumbnail artwork, actual episode order, all play/resume, download and watched actions, special features if available, D-pad traversal with both display sizes, and offline fallback. Confirm screens do not contain actor/recommendation rows or duplicate sibling-episode feeds.
+- Verify in-place upgrade preserves downloads, server login, native player choices and the signing certificate.

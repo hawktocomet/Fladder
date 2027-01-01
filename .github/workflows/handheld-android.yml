@@ -79,7 +79,7 @@ jobs:
       - name: Build ARM64 test APK
         run: |
           flutter build apk --release --flavor production --target-platform android-arm64 \
-            --build-name=0.12.1-lite.10 --build-number="${{ github.run_number }}"
+            --build-name=0.12.1-lite.11 --build-number="${{ github.run_number }}"
           mkdir -p artifacts
           cp build/app/outputs/flutter-apk/app-production-release.apk artifacts/Fladder-Lite-arm64.apk
       - name: Verify permanent APK signing certificate
@@ -124,9 +124,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create handheld-preview-10 \
+          gh release create handheld-preview-11 \
             --target "$GITHUB_SHA" \
-            --title "Fladder-Lite v0.12.1 — Handheld Preview 10" \
+            --title "Fladder-Lite v0.12.1 — Handheld Preview 11" \
             --prerelease \
-            --notes "Streamlined native playback overlay: direct Audio, Subtitles and Aspect pickers, A to reveal/select, B to close/hide/exit, Start for immediate play/pause, L1/R1 seek, L2/R2 previous/next queue item when available. Added concise controller hints, Fladder-Lite branding, release link in Settings and public documentation. X/Y have no playback shortcuts. Permanent signing and offline download storage unchanged. Automated checks and certificate verification passed; physical player validation remains required." \
+            --notes "Artwork-first browsing polish: visible Grid, Compact and List choices, remembered per library or browsing level; A-Z, Newest and Year sorting for online libraries, Favorites and offline media. Favorites lists whole movies and shows, never seasons or episodes, without changing existing server bookmarks. Simplified movie, show, season and episode pages retain artwork, playback, Download, watched status and playable extras. Controller-first navigation, native playback, permanent signing and the existing offline engine are preserved. Automated checks and certificate verification passed; physical handheld validation remains required." \
             release-files/Fladder-Lite-arm64.apk release-files/SHA256SUMS release-files/SIGNING_CERT_SHA256

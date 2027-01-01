@@ -7,11 +7,14 @@ import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/lite_favorites_policy.dart';
+import 'package:fladder/providers/sync/sync_provider_helpers.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/widgets/shared/clickable_text.dart';
 import 'package:fladder/widgets/shared/ensure_visible.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
@@ -20,6 +23,7 @@ import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 class PosterListItem extends ConsumerWidget {
   final ItemBaseModel poster;
   final bool? selected;
+  final bool showLiteIndicators;
   final Widget? subTitle;
   final Set<ItemActions> excludeActions;
   final List<ItemAction> otherActions;
@@ -33,6 +37,7 @@ class PosterListItem extends ConsumerWidget {
   const PosterListItem({
     super.key,
     this.selected,
+    this.showLiteIndicators = false,
     this.subTitle,
     this.excludeActions = const {},
     this.otherActions = const [],
@@ -43,18 +48,20 @@ class PosterListItem extends ConsumerWidget {
     this.onUserDataChanged,
   });
 
-  void pressedWidget(BuildContext context) {
+  Future<void> pressedWidget(BuildContext context) async {
     if (onPressed != null) {
       onPressed?.call(() {
         poster.navigateTo(context);
       }, poster);
     } else {
-      poster.navigateTo(context);
+      await poster.navigateTo(context);
+      if (context.mounted) context.refreshData();
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final local = showLiteIndicators ? ref.watch(syncedItemProvider(poster)).asData?.value : null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Card(
@@ -127,7 +134,7 @@ class PosterListItem extends ConsumerWidget {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: AspectRatio(
-                            aspectRatio: 1.0,
+                            aspectRatio: showLiteIndicators ? 0.67 : 1.0,
                             child: Hero(
                               tag: poster.id,
                               child: Card(
@@ -168,9 +175,19 @@ class PosterListItem extends ConsumerWidget {
                                   ),
                               ],
                             ),
+                            if (showLiteIndicators && poster.progress > 0 && poster.progress < 100)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: LinearProgressIndicator(value: (poster.progress / 100).clamp(0.0, 1.0).toDouble()),
+                              ),
                           ],
                         ),
                       ),
+                      if (showLiteIndicators && poster.userData.played)
+                        const Icon(Icons.check_circle_outline),
+                      if (showLiteIndicators &&
+                          local?.hasVideoFile == true && local!.videoFile.existsSync())
+                        const Icon(Icons.download_done),
                       if (poster.type == FladderItemType.book)
                         if (poster.userData.progress > 0)
                           Card(
@@ -184,7 +201,7 @@ class PosterListItem extends ConsumerWidget {
                               ),
                             ),
                           ),
-                      if (poster.userData.isFavourite)
+                      if (!liteEpisodeOrSeason(poster) && poster.userData.isFavourite)
                         const Icon(
                           IconsaxPlusBold.heart,
                           color: Colors.red,

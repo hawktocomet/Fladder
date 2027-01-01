@@ -18,6 +18,9 @@ This is a prerelease. Tested by the maintainer on a Retroid Pocket Duo Lite; oth
 ## What makes it Lite?
 
 - Library first: open the actual Jellyfin collections, with no dashboard or recommendation feeds.
+- Artwork-first browsing: cycle Grid, Compact or List directly; sort titles A–Z, Newest or Year. The app remembers each library’s choices.
+- Favorites: favorite a movie or whole TV show, then open Favorites from the main navigation. Seasons and individual episodes do not have favorite controls.
+- Clean details: retain backdrops, logos, season covers, episode thumbnails, play/resume, download and watched state without cast/recommendation clutter.
 - Offline first: labeled Download actions, Downloads management, and an automatic Offline Library when your Jellyfin server is unreachable.
 - Choose internal storage or removable SD storage for new downloads. Existing downloads stay in their original location.
 - Native Android playback (Media3/ExoPlayer) by default, including audio and embedded subtitle selection.

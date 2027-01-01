@@ -47,6 +47,7 @@ class OverviewHeader extends ConsumerWidget {
   final List<GenreItems> genres;
   final Function(GenreItems value)? onGenreClicked;
   final MediaStreamHelper? mediaStreamHelper;
+  final bool versionOnly;
   const OverviewHeader({
     required this.name,
     this.minHeight,
@@ -70,6 +71,7 @@ class OverviewHeader extends ConsumerWidget {
     this.genres = const [],
     this.studios = const [],
     this.mediaStreamHelper,
+    this.versionOnly = false,
     this.onGenreClicked,
     super.key,
   });
@@ -317,7 +319,7 @@ class OverviewHeader extends ConsumerWidget {
                         child: Row(
                           spacing: 4,
                           mainAxisSize: MainAxisSize.min,
-                          children: streamOptionsButtons,
+                          children: versionOnly ? streamOptionsButtons.take(1).toList() : streamOptionsButtons,
                         ),
                       ),
                     ),
@@ -350,7 +352,7 @@ class OverviewHeader extends ConsumerWidget {
                         Row(
                           spacing: 4,
                           mainAxisSize: MainAxisSize.min,
-                          children: streamOptionsButtons,
+                          children: versionOnly ? streamOptionsButtons.take(1).toList() : streamOptionsButtons,
                         ),
                       centerButtons,
                     ].nonNulls.toList().addInBetween(

@@ -17,6 +17,7 @@ import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/image_provider.dart';
+import 'package:fladder/providers/lite_favorites_policy.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
@@ -229,6 +230,9 @@ class User extends _$User {
     final response = await (favorite
         ? api.usersUserIdFavoriteItemsItemIdPost(itemId: itemId)
         : api.usersUserIdFavoriteItemsItemIdDelete(itemId: itemId));
+    if (response.isSuccessful && ref.mounted) {
+      ref.read(liteFavoritesRevisionProvider.notifier).state++;
+    }
     return Response(response.base, UserData.fromDto(response.body));
   }
 

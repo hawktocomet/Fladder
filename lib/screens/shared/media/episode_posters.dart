@@ -328,13 +328,6 @@ class EpisodePoster extends ConsumerWidget {
                             },
                           ),
                       },
-                      if (episode.userData.isFavourite)
-                        const StatusCard(
-                          color: Colors.red,
-                          child: Icon(
-                            Icons.favorite_rounded,
-                          ),
-                        ),
                       if (episode.userData.played)
                         StatusCard(
                           color: Theme.of(context).colorScheme.primary,

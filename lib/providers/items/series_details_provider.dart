@@ -12,13 +12,8 @@ import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/season_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/items/special_feature_model.dart';
-import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
 import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/related_provider.dart';
-import 'package:fladder/providers/seerr_api_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/seerr/seerr_models.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
 
 final seriesDetailsProvider =
@@ -110,39 +105,8 @@ class SeriesDetailViewNotifier extends StateNotifier<SeriesModel?> {
         availableEpisodes: newEpisodes,
       );
 
-      final related = await ref.read(relatedUtilityProvider).relatedContent(seriesModel.id);
-      List<SeerrDashboardPosterModel> seerrRelated = const [];
-      List<SeerrDashboardPosterModel> seerrRecommended = const [];
-
-      String? seerrUrl;
-
-      final seerrCreds = ref.read(userProvider)?.seerrCredentials;
-      if (seerrCreds?.isConfigured == true) {
-        final tmdbId = newState.tmdbId;
-        if (tmdbId != null) {
-          final seerr = ref.read(seerrApiProvider);
-          seerrRelated = await seerr.discoverRelatedSeries(tmdbId: tmdbId);
-          seerrRecommended = await seerr.discoverRecommendedSeries(tmdbId: tmdbId);
-          final seerrPoster = await seerr.fetchDashboardPosterFromIds(
-            tmdbId: tmdbId,
-            mediaType: SeerrMediaType.tvshow,
-          );
-          final status = seerrPoster?.mediaInfo?.mediaStatus;
-          if (status != SeerrMediaStatus.unknown) {
-            final seerrServerUrl = ref.read(userProvider.select((value) => value?.seerrCredentials?.serverUrl));
-            seerrUrl = '${seerrServerUrl}tv/$tmdbId';
-          }
-        }
-      }
-
-      state = newState.copyWith(
-        related: related.body,
-        seerrRelated: seerrRelated,
-        seerrRecommended: seerrRecommended,
-        overview: state?.overview.copyWith(
-          seerrUrl: seerrUrl,
-        ),
-      );
+      if (!mounted) return null;
+      state = newState;
       return response;
     } catch (e) {
       log("Error fetching series details: $e");

@@ -52,23 +52,26 @@ class EpisodeDetailsProvider extends StateNotifier<EpisodeDetailModel> {
 
   Future<Response?> fetchDetails(ItemBaseModel item) async {
     try {
-      final seriesResponse = await api.usersUserIdItemsItemIdGet(itemId: item.parentBaseModel.id);
-      if (seriesResponse.body == null) return null;
-      final episodes = await api.showsSeriesIdEpisodesGet(seriesId: item.parentBaseModel.id);
-
-      if (episodes.body == null) return null;
-
-      final episode = (await api.usersUserIdItemsItemIdGet(itemId: item.id)).bodyOrThrow as EpisodeModel;
-
-      state = state.copyWith(
-        series: seriesResponse.bodyOrThrow as SeriesModel,
-        episodes: EpisodeModel.episodesFromDto(episodes.bodyOrThrow.items, ref),
-        episode: episode,
-      );
-
-      return seriesResponse;
+      if (item is EpisodeModel && state.episode == null) {
+        state = state.copyWith(episode: item);
+      }
+      final response = await api.usersUserIdItemsItemIdGet(itemId: item.id);
+      if (!mounted) return null;
+      if (response.body is! EpisodeModel) {
+        await _tryToCreateOfflineState(item);
+        return null;
+      }
+      final episode = response.body as EpisodeModel;
+      state = state.copyWith(episode: episode);
+      // The Lite screen has no duplicate sibling-episode feed. Fetch only the
+      // parent artwork and metadata; playback still builds its own queue.
+      final seriesResponse = await api.usersUserIdItemsItemIdGet(itemId: episode.parentBaseModel.id);
+      if (mounted && seriesResponse.body is SeriesModel) {
+        state = state.copyWith(series: seriesResponse.body as SeriesModel);
+      }
+      return response;
     } catch (e) {
-      _tryToCreateOfflineState(item);
+      if (mounted) await _tryToCreateOfflineState(item);
       return null;
     }
   }
@@ -85,6 +88,7 @@ class EpisodeDetailsProvider extends StateNotifier<EpisodeDetailModel> {
         .map((e) => e.itemModel)
         .whereType<EpisodeModel>()
         .toList();
+    if (!mounted) return;
     state = state.copyWith(
       series: seriesModel,
       episode: episodes.firstWhereOrNull((element) => element.id == item.id),

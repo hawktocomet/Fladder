@@ -7,18 +7,12 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/items/movies_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
-import 'package:fladder/screens/seerr/widgets/seerr_poster_row.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
 import 'package:fladder/screens/syncing/widgets/offline_download_button.dart';
-import 'package:fladder/screens/shared/media/chapter_row.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
-import 'package:fladder/screens/shared/media/external_urls.dart';
-import 'package:fladder/screens/shared/media/people_row.dart';
-import 'package:fladder/screens/shared/media/poster_row.dart';
 import 'package:fladder/screens/shared/media/special_features_row.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
@@ -28,7 +22,6 @@ import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/router_extension.dart';
 import 'package:fladder/util/widget_extensions.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/selectable_icon_button.dart';
 
 class MovieDetailScreen extends ConsumerStatefulWidget {
@@ -116,39 +109,13 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                       selectedIcon: IconsaxPlusBold.tick_circle,
                       icon: IconsaxPlusLinear.tick_circle,
                     ),
-                    SelectableIconButton(
-                      refreshOnEnd: false,
-                      onPressed: () async {
-                        await showBottomSheetPill(
-                          context: detailsContext,
-                          content: (context, scrollController) => ListView(
-                            controller: scrollController,
-                            shrinkWrap: true,
-                            children:
-                                details.generateActions(detailsContext, ref).listTileItems(context, useIcons: true),
-                          ),
-                        );
-                      },
-                      selected: false,
-                      icon: IconsaxPlusLinear.more,
-                    ),
                   ],
                 ),
-                originalTitle: details.originalTitle,
                 productionYear: details.premiereDate.year.toString(),
                 runTime: details.overview.runTime,
-                genres: details.overview.genreItems,
-                onGenreClicked: (genre) {
-                  final itemViewId = details.parentId ?? "";
-                  LibrarySearchRoute(
-                    parentId: [itemViewId],
-                    genres: {genre.name: true},
-                  ).push(context);
-                },
-                studios: details.overview.studios,
                 officialRating: details.overview.parentalRating,
-                communityRating: details.overview.communityRating,
-                mediaStreamHelper: details.mediaStreams.isNotEmpty
+                versionOnly: true,
+                mediaStreamHelper: details.mediaStreams.versionStreams.length > 1
                     ? MediaStreamHelper(
                         mediaStream: details.mediaStreams,
                         onItemChanged: (changed) {
@@ -161,53 +128,11 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 ExpandingText(
                   text: details.overview.summary,
                 ).padding(padding),
-              if (details.chapters.isNotEmpty)
-                ChapterRow(
-                  chapters: details.chapters,
-                  contentPadding: padding,
-                  onPressed: (chapter) {
-                    details.play(
-                      detailsContext,
-                      ref,
-                      startPosition: chapter.startPosition,
-                    );
-                  },
-                ),
-              if (details.overview.people.isNotEmpty)
-                PeopleRow(
-                  people: details.overview.people,
-                  contentPadding: padding,
-                ),
               if (details.specialFeatures.isNotEmpty)
                 SpecialFeaturesRow(
                     contentPadding: padding,
                     label: detailsContext.localized.specialFeature(details.specialFeatures.length),
                     specialFeatures: details.specialFeatures),
-              if (details.related.isNotEmpty)
-                PosterRow(
-                  posters: details.related,
-                  contentPadding: padding,
-                  label: detailsContext.localized.related,
-                ),
-              if (details.seerrRecommended.isNotEmpty)
-                SeerrPosterRow(
-                  posters: details.seerrRecommended,
-                  label: "${detailsContext.localized.discover} ${detailsContext.localized.recommended.toLowerCase()}",
-                  contentPadding: padding,
-                ),
-              if (details.seerrRelated.isNotEmpty)
-                SeerrPosterRow(
-                  posters: details.seerrRelated,
-                  label: "${detailsContext.localized.discover} ${detailsContext.localized.related.toLowerCase()}",
-                  contentPadding: padding,
-                ),
-              if (details.overview.externalUrls?.isNotEmpty == true)
-                Padding(
-                  padding: padding,
-                  child: ExternalUrlsRow(
-                    urls: details.overview.externalUrls,
-                  ),
-                )
             ].addPadding(const EdgeInsets.symmetric(vertical: 16))
           : [],
     );

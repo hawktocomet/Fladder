@@ -8,18 +8,24 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/library_search_provider.dart';
+import 'package:fladder/providers/lite_browse_preferences.dart';
+import 'package:fladder/screens/library/lite_browse_controls.dart';
 import 'package:fladder/screens/library_search/widgets/library_views.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 
 /// Opening a library is not a search. This screen has just the selected
 /// library's name, a back/refresh action, and its media grid.
 class LibraryBrowseScreen extends ConsumerStatefulWidget {
-  const LibraryBrowseScreen({required this.view, super.key});
+  const LibraryBrowseScreen({required this.view, super.key}) : favoriteRevision = null;
+  const LibraryBrowseScreen.favorites({required this.favoriteRevision, super.key}) : view = null;
 
-  final ViewModel view;
+  final ViewModel? view;
+  final int? favoriteRevision;
+  bool get favorites => view == null;
 
   @override
   ConsumerState<LibraryBrowseScreen> createState() => _LibraryBrowseScreenState();
@@ -28,7 +34,9 @@ class LibraryBrowseScreen extends ConsumerStatefulWidget {
 class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
   final scrollController = ScrollController();
 
-  Key get providerKey => ValueKey('direct-browse:${widget.view.id}');
+  final refreshKey = GlobalKey<RefreshIndicatorState>();
+  String get scope => widget.favorites ? 'favorites' : 'library:${widget.view!.id}';
+  Key get providerKey => ValueKey('direct-browse:$scope:${widget.favoriteRevision ?? 0}:${widget.key}');
   bool initialLoadComplete = false;
 
   @override
@@ -40,7 +48,13 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
 
   Future<void> _refresh() async {
     if (!mounted) return;
-    await ref.read(librarySearchProvider(providerKey).notifier).initBrowse(widget.view);
+    final notifier = ref.read(librarySearchProvider(providerKey).notifier);
+    final sort = ref.read(liteSortProvider(scope));
+    if (widget.favorites) {
+      await notifier.initFavoriteBrowse(sort: sort);
+    } else {
+      await notifier.initBrowse(widget.view!, sort: sort);
+    }
     if (mounted) setState(() => initialLoadComplete = true);
   }
 
@@ -62,8 +76,12 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
     final state = ref.watch(librarySearchProvider(providerKey));
     final failed = ref.read(librarySearchProvider(providerKey).notifier).browseFailed;
     final padding = AdaptiveLayout.adaptivePadding(context);
+    final layout = ref.watch(liteLayoutProvider(scope));
     return NestedScaffold(
-      body: RefreshIndicator(
+      body: RefreshState(
+        refreshKey: refreshKey,
+        child: RefreshIndicator(
+        key: refreshKey,
         onRefresh: _refresh,
         child: CustomScrollView(
           controller: scrollController,
@@ -74,17 +92,21 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
             SliverPadding(
               padding: padding.copyWith(top: 12, bottom: 12),
               sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    BackButton(onPressed: () => context.router.maybePop()),
-                    Expanded(
-                      child: Text(
-                        widget.view.name.isEmpty ? context.localized.library(1) : widget.view.name,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                child: LiteBrowseHeader(
+                  title: widget.favorites
+                      ? context.localized.favorites
+                      : widget.view!.name.isEmpty ? context.localized.library(1) : widget.view!.name,
+                  leading: widget.favorites ? null : BackButton(onPressed: () => context.router.maybePop()),
+                  actions: [
+                    LiteSortButton(
+                      scope: scope,
+                      enabled: !state.loading,
+                      onChanged: (_) {
+                        _refresh();
+                        if (scrollController.hasClients) scrollController.jumpTo(0);
+                      },
                     ),
+                    LiteLayoutButton(scope: scope),
                     IconButton(
                       tooltip: context.localized.forceRefresh,
                       onPressed: state.loading ? null : _refresh,
@@ -101,6 +123,7 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
                   key: providerKey,
                   items: state.posters,
                   groupByType: GroupBy.none,
+                  liteLayout: layout,
                 ),
               )
             else
@@ -115,7 +138,7 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
                               icon: const Icon(IconsaxPlusLinear.refresh),
                               label: Text(context.localized.forceRefresh),
                             )
-                          : Text(context.localized.noItemsToShow),
+                          : Text(widget.favorites ? 'Favorite a movie or show to see it here.' : context.localized.noItemsToShow),
                 ),
               ),
             if (state.posters.isNotEmpty && state.loading)
@@ -138,6 +161,7 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
             const DefaultSliverBottomPadding(),
           ],
         ),
+      ),
       ),
     );
   }

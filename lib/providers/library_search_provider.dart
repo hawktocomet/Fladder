@@ -26,6 +26,8 @@ import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
+import 'package:fladder/providers/lite_browse_preferences.dart';
+import 'package:fladder/providers/lite_favorites_policy.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -65,6 +67,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   bool get loading => state.loading;
 
   ViewModel? _browseView;
+  bool _browseFavorites = false;
   bool browseFailed = false;
   bool _browseFallback = false;
 
@@ -85,12 +88,13 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   // A real library is already known from the Library screen. Do not re-discover
   // it through the search API or wait for facets/saved filters before showing items.
-  Future<void> initBrowse(ViewModel view) async {
+  Future<void> initBrowse(ViewModel view, {LiteSort? sort}) async {
     if (!mounted || loading) return;
     loading = true;
     browseFailed = false;
     _browseFallback = false;
-    if (_browseView?.id != view.id) {
+    if (_browseFavorites || _browseView?.id != view.id) {
+      _browseFavorites = false;
       _browseView = view;
       state = const LibrarySearchModel(
         loading: true,
@@ -101,12 +105,36 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     } else {
       state = state.resetLazyLoad();
     }
+    if (sort != null) {
+      state = state.copyWith(filters: state.filters.copyWith(
+        sortingOption: sort.option, sortOrder: sort.order,
+      ));
+    }
     await loadMore(init: true);
   }
 
-  Future<void> _loadBrowsePage(ViewModel view) async {
+  Future<void> initFavoriteBrowse({LiteSort sort = LiteSort.title}) async {
+    if (!mounted || loading) return;
+    _browseView = null;
+    _browseFavorites = true;
+    browseFailed = false;
+    _browseFallback = false;
+    wasInitialized = true;
+    state = state.resetLazyLoad().copyWith(
+      loading: true,
+      views: const {},
+      filters: LibraryFilterModel(
+        favourites: true, recursive: true, hideEmptyShows: false,
+        sortingOption: sort.option, sortOrder: sort.order,
+      ),
+    );
+    await loadMore(init: true);
+  }
+
+  Future<void> _loadBrowsePage(ViewModel? view) async {
     loading = true;
-    final startIndex = state.lastIndices[view.id] ?? 0;
+    final scopeId = _browseFavorites ? 'lite-favorites' : view!.id;
+    final startIndex = state.lastIndices[scopeId] ?? 0;
     final filters = state.filters;
     final search = filters.searchQuery.trim();
     // Always scope the request to the selected Jellyfin library. No search term
@@ -114,13 +142,13 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     List<T>? nonEmpty<T>(List<T> values) => values.isEmpty ? null : values;
     try {
       final explicitKinds = nonEmpty(filters.types.included.expand((type) => type.dtoKind).toList());
-      final collectionKinds = _browseKinds(view);
+      final collectionKinds = _browseFavorites ? liteFavoriteKinds : _browseKinds(view!);
       Future<Response<ServerQueryResult>> fetch({required bool fallback}) => api.itemsGet(
-        parentId: view.id,
+        parentId: view?.id,
         startIndex: startIndex,
         limit: pageSize,
         searchTerm: search.isEmpty ? null : search,
-        recursive: fallback || collectionKinds != null || search.isNotEmpty || filters.recursive == true,
+        recursive: _browseFavorites || fallback || collectionKinds != null || search.isNotEmpty || filters.recursive == true,
         sortBy: filters.sortingOption.toSortBy,
         sortOrder: [filters.sortOrder.sortOrder],
         genres: nonEmpty(filters.genres.included),
@@ -128,12 +156,13 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         years: nonEmpty(filters.years.included),
         officialRatings: nonEmpty(filters.officialRatings.included),
         studioIds: nonEmpty(filters.studios.included.map((studio) => studio.id).toList()),
-        includeItemTypes: explicitKinds ?? (fallback ? null : collectionKinds),
+        includeItemTypes: _browseFavorites ? liteFavoriteKinds : explicitKinds ?? (fallback ? null : collectionKinds),
         isMissing: false,
         filters: nonEmpty(filters.itemFilters.included),
-        isFavorite: filters.favourites,
+        isFavorite: _browseFavorites ? true : filters.favourites,
         collapseBoxSetItems: false,
         enableTotalRecordCount: true,
+        enableUserData: true,
         fields: [
           ItemFields.parentid,
           ItemFields.primaryimageaspectratio,
@@ -153,7 +182,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       // item kind. Try a recursive, untyped listing with the SAME parent id
       // before declaring the library empty. Continue subsequent pages in that
       // mode, so pagination never switches results mid-stream.
-      if (!_browseFallback &&
+      if (!_browseFavorites && !_browseFallback &&
           startIndex == 0 &&
           search.isEmpty &&
           explicitKinds == null &&
@@ -173,15 +202,16 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
           ? nextIndex
           : page.totalRecordCount ?? (page.items.length < pageSize ? nextIndex : nextIndex + 1);
       browseFailed = false;
+      final items = _browseFavorites ? page.items.where(liteFavoriteEligible).toList() : page.items;
       state = state.copyWith(
-        posters: startIndex == 0 ? page.items : [...state.posters, ...page.items],
-        lastIndices: {view.id: nextIndex},
-        libraryItemCounts: {view.id: total < nextIndex ? nextIndex : total},
+        posters: startIndex == 0 ? items : [...state.posters, ...items],
+        lastIndices: {scopeId: nextIndex},
+        libraryItemCounts: {scopeId: total < nextIndex ? nextIndex : total},
       );
     } catch (error) {
       if (!mounted) return;
       browseFailed = true;
-      log('Unable to browse library ${view.id}: $error');
+      log('Unable to browse library $scopeId: $error');
     } finally {
       if (mounted) loading = false;
     }
@@ -236,7 +266,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   Future<void> loadMore({bool? init}) async {
     if (!mounted || (loading && init != true) || state.allDoneFetching) return;
     final browseView = _browseView;
-    if (browseView != null) {
+    if (browseView != null || _browseFavorites) {
       if (browseFailed && init != true) return;
       await _loadBrowsePage(browseView);
       return;

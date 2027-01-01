@@ -9,6 +9,8 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/collection_types.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/views_provider.dart';
+import 'package:fladder/providers/lite_browse_preferences.dart';
+import 'package:fladder/screens/library/lite_browse_controls.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/home_screen.dart';
@@ -61,6 +63,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     });
     if (offline) return const OfflineLibrary();
     final padding = AdaptiveLayout.adaptivePadding(context);
+    final layout = ref.watch(liteLayoutProvider('collections'));
 
     return NestedScaffold(
       body: PullToRefresh(
@@ -75,14 +78,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             SliverPadding(
               padding: padding.copyWith(top: 12, bottom: 12),
               sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        context.localized.library(views.length),
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                    ),
+                child: LiteBrowseHeader(
+                  title: context.localized.library(views.length),
+                  actions: [
+                    const LiteLayoutButton(scope: 'collections'),
                     IconButton(
                       tooltip: context.localized.search,
                       onPressed: () => context.pushRoute(LibrarySearchRoute()),
@@ -118,7 +117,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       const gap = 12.0;
-                      final columns = (constraints.maxWidth / 200).floor().clamp(1, 5);
+                      final columns = layout.columns(constraints.maxWidth, tileWidth: 200);
                       final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
                       return Wrap(
                         spacing: gap,
@@ -135,28 +134,43 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     if (focused) tileContext.ensureVisible(alignment: 0.5);
                                   },
                                   onTap: () => view.navigateToView(context),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      AspectRatio(
-                                        aspectRatio: 16 / 9,
-                                        child: FladderImage(
-                                          image: view.imageData?.primary,
-                                          fit: BoxFit.cover,
-                                          placeHolder: Center(child: Icon(view.collectionType.icon, size: 42)),
+                                  child: layout == LiteLayout.list
+                                      ? Row(
+                                          children: [
+                                            SizedBox(
+                                              width: 112, height: 63,
+                                              child: FladderImage(
+                                                image: view.imageData?.primary,
+                                                fit: BoxFit.cover,
+                                                placeHolder: Center(child: Icon(view.collectionType.icon)),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(child: Text(view.name, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                                          ],
+                                        )
+                                      : Column(
+                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          children: [
+                                            AspectRatio(
+                                              aspectRatio: 16 / 9,
+                                              child: FladderImage(
+                                                image: view.imageData?.primary,
+                                                fit: BoxFit.cover,
+                                                placeHolder: Center(child: Icon(view.collectionType.icon, size: 42)),
+                                              ),
+                                            ),
+                                            Padding(
+                                              padding: const EdgeInsets.all(8),
+                                              child: Text(
+                                                view.name,
+                                                style: Theme.of(context).textTheme.titleMedium,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(8),
-                                        child: Text(
-                                          view.name,
-                                          style: Theme.of(context).textTheme.titleMedium,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                 ),
                               ),
                             ),
