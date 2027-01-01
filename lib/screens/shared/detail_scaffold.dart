@@ -292,9 +292,16 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                   slivers: [
                     SliverPadding(
                       padding: const EdgeInsets.only(bottom: 64),
-                      sliver: SliverList.list(
-                        children: widget.content(context, contentPadding).map(_KeepAlive.new).toList(),
-                      ),
+                      sliver: videoDetails
+                          ? SliverToBoxAdapter(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: widget.content(context, contentPadding),
+                              ),
+                            )
+                          : SliverList.list(
+                              children: widget.content(context, contentPadding).map(_KeepAlive.new).toList(),
+                            ),
                     ),
                   ],
                 ),

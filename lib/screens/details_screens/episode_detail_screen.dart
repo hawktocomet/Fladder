@@ -85,7 +85,6 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                           await episodeDetails.play(
                             detailsContext,
                             ref,
-                            showPlaybackOption: true,
                             startPosition: restart ? Duration.zero : null,
                           );
                           ref.read(providerInstance.notifier).fetchDetails(widget.item);

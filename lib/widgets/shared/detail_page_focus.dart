@@ -26,7 +26,24 @@ class _DetailPageFocusState extends State<DetailPageFocus> {
   final _scope = FocusScopeNode(debugLabel: 'Media detail');
 
   @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_onEarlyKey);
+  }
+
+  KeyEventResult _onEarlyKey(KeyEvent event) {
+    // Handle arrow keys before nested controls/scrollables can swallow them.
+    // Do not intercept a dialog, another route, or a hidden detail page.
+    if (!mounted || !widget.enabled || ModalRoute.of(context)?.isCurrent != true ||
+        !TickerMode.of(context) || (!_scope.hasFocus && !FocusScope.of(context).hasFocus)) {
+      return KeyEventResult.ignored;
+    }
+    return _onKey(_scope, event);
+  }
+
+  @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onEarlyKey);
     _scope.dispose();
     super.dispose();
   }
@@ -46,7 +63,7 @@ class _DetailPageFocusState extends State<DetailPageFocus> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
 
     final current = FocusManager.instance.primaryFocus;
-    final currentRect = current == null || current is FocusScopeNode ? null : _rect(current);
+    final currentRect = current == null || current is FocusScopeNode || !_scope.hasFocus ? null : _rect(current);
     {
       final candidates = <(FocusNode, Rect)>[];
       for (final candidate in _scope.traversalDescendants) {
@@ -61,7 +78,8 @@ class _DetailPageFocusState extends State<DetailPageFocus> {
         }
         final delta = (rect.center.dy - currentRect.center.dy) * (down ? 1 : -1);
         // Different-height controls in a single action row are not a new row.
-        if (delta > math.max(8.0, math.min(rect.height, currentRect.height) * 0.5)) {
+        final verticalOverlap = math.min(rect.bottom, currentRect.bottom) - math.max(rect.top, currentRect.top);
+        if (delta > 2 && verticalOverlap < math.min(rect.height, currentRect.height) * 0.45) {
           candidates.add((candidate, rect));
         }
       }
@@ -109,14 +127,9 @@ class _DetailPageFocusState extends State<DetailPageFocus> {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    onKeyEvent: _onKey,
-    child: FocusScope(
-      node: _scope,
-      autofocus: true,
-      child: widget.child,
-    ),
+  Widget build(BuildContext context) => FocusScope(
+    node: _scope,
+    autofocus: true,
+    child: widget.child,
   );
 }

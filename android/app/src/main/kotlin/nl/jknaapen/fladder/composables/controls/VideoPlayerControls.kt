@@ -1,6 +1,11 @@
 package nl.jknaapen.fladder.composables.controls
 
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.SystemClock
+import android.text.format.DateFormat
+import java.util.Date
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -44,6 +49,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
@@ -306,6 +312,7 @@ fun CustomVideoControls(exoPlayer: ExoPlayer) {
                         }
                     }
                     if (menu == null) {
+                        PlayerDeviceStatus()
                         CustomButton(onClick = { activity?.finish() }, padding = 8.dp,
                             shape = RoundedCornerShape(8.dp)) { Text("Close") }
                     }
@@ -454,6 +461,38 @@ private fun AspectPicker(selected: Int, onDismiss: () -> Unit) {
                     onDismiss()
                 },
             ) { Text(label) } }
+        }
+    }
+}
+
+
+// This composable only exists while the regular controls are visible, and
+// deliberately contains no clickable/focusable modifiers.
+@Composable
+private fun PlayerDeviceStatus() {
+    val context = LocalContext.current
+    var clock by remember { mutableStateOf(DateFormat.getTimeFormat(context).format(Date())) }
+    var battery by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(context) {
+        while (true) {
+            clock = DateFormat.getTimeFormat(context).format(Date())
+            val status = runCatching {
+                context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            }.getOrNull()
+            val level = status?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = status?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            val charging = status?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+            battery = if (level >= 0 && scale > 0) {
+                val percentage = (level * 100 / scale).coerceIn(0, 100)
+                if (charging != 0) "$percentage% ⚡" else "$percentage%"
+            } else null
+            delay(5_000)
+        }
+    }
+    Column(horizontalAlignment = Alignment.End) {
+        Text(clock, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        battery?.let {
+            Text(it, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }

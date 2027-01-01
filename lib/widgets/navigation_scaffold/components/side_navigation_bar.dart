@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/settings/client_settings_model.dart';
+import 'package:fladder/screens/shared/fladder_icon.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -150,6 +153,13 @@ class SideNavigationRail extends ConsumerWidget {
                       child: Column(
                         spacing: 2,
                         children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 5, bottom: 2),
+                            child: FladderIconOutlined(
+                              size: MediaQuery.sizeOf(context).height < 300 ? 24 : 34,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
                           Expanded(
                             child: SideNavigationButtons(
                               largeBar: largeBar,
@@ -171,6 +181,7 @@ class SideNavigationRail extends ConsumerWidget {
                               context.router.push(const SettingsRoute());
                             },
                           ),
+                          const _RailClock(),
                         ],
                       ),
                     ),
@@ -250,4 +261,42 @@ bool isNodeInCurrentRoute(FocusNode node) {
 
   final nearestScope = FocusScope.of(node.context!);
   return nearestScope.hasFocus || nearestScope.isFirstFocus;
+}
+
+/// The status bar is hidden; a passive clock replaces it without taking focus.
+class _RailClock extends StatefulWidget {
+  const _RailClock();
+
+  @override
+  State<_RailClock> createState() => _RailClockState();
+}
+
+class _RailClockState extends State<_RailClock> {
+  late TimeOfDay _time;
+  late Timer _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _time = TimeOfDay.now();
+    _ticker = Timer.periodic(const Duration(seconds: 5), (_) {
+      final next = TimeOfDay.now();
+      if (mounted && next != _time) setState(() => _time = next);
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(3, 0, 3, 5),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(_time.format(context), style: Theme.of(context).textTheme.labelSmall),
+    ),
+  );
 }

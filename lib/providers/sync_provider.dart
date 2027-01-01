@@ -40,6 +40,7 @@ import 'package:fladder/models/video_stream_model.dart';
 import 'package:fladder/profiles/default_profile.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
+import 'package:fladder/providers/sync/lite_download_policy.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync/background_download_provider.dart';
@@ -75,6 +76,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   final String subPath = "Synced";
 
   bool updatingSyncStatus = false;
+  final Set<String> _preparingDownloads = {};
 
   StreamSubscription<List<SyncedItem>>? _subscription;
 
@@ -678,6 +680,25 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     TranscodeDownloadModel? transcodeModel,
     TranscodeMusicDownloadModel? musicTranscodeModel,
   }) async {
+    final id = syncItem.id;
+    final status = ref.read(downloadTasksProvider(id)).status;
+    if (!skipDownload && (_preparingDownloads.contains(id) ||
+        {TaskStatus.enqueued, TaskStatus.running, TaskStatus.waitingToRetry, TaskStatus.paused}.contains(status))) return true;
+    if (!skipDownload) _preparingDownloads.add(id);
+    try {
+      return await _syncFile(syncItem, skipDownload, transcodeModel: transcodeModel,
+          musicTranscodeModel: musicTranscodeModel);
+    } finally {
+      if (!skipDownload) _preparingDownloads.remove(id);
+    }
+  }
+
+  Future<bool?> _syncFile(
+    SyncedItem syncItem,
+    bool skipDownload, {
+    TranscodeDownloadModel? transcodeModel,
+    TranscodeMusicDownloadModel? musicTranscodeModel,
+  }) async {
     cleanupTemporaryFiles();
 
     if (!skipDownload && syncItem.videoFile.existsSync()) {
@@ -833,10 +854,18 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
         final defaultDownloadStream = DownloadStream(id: syncItem.id, task: downloadTask, status: TaskStatus.enqueued);
         ref.read(downloadTasksProvider(syncItem.id).notifier).update((state) => defaultDownloadStream);
-        return await ref.read(backgroundDownloaderProvider).enqueue(downloadTask);
+        final accepted = await ref.read(backgroundDownloaderProvider).enqueue(downloadTask);
+        if (!accepted) {
+          ref.read(activeDownloadTasksProvider.notifier).update((state) => state.where((task) => task.taskId != syncItem.id).toList());
+          ref.read(downloadTasksProvider(syncItem.id).notifier).update((state) => state.copyWith(status: TaskStatus.failed));
+          FladderSnack.show('Could not queue ${item.name}. Retry from Downloads.');
+        }
+        return accepted;
       }
     } catch (e) {
       log(e.toString());
+      ref.read(activeDownloadTasksProvider.notifier).update((state) => state.where((task) => task.taskId != syncItem.id).toList());
+      ref.read(downloadTasksProvider(syncItem.id).notifier).update((state) => state.copyWith(status: TaskStatus.failed));
       return null;
     }
 
@@ -1102,9 +1131,9 @@ extension SyncNotifierHelpers on SyncNotifier {
 
     await _db.insertItem(syncItem);
 
-    await syncFile(syncItem, skipDownload, transcodeModel: transcodeModel);
+    final queued = await syncFile(syncItem, skipDownload, transcodeModel: transcodeModel);
 
-    return syncItem;
+    return skipDownload || queued == true ? syncItem : null;
   }
 
   Future<SyncedItem?> syncAudio(
@@ -1366,7 +1395,7 @@ extension SyncNotifierHelpers on SyncNotifier {
 
     List<SyncedItem> newItems = [];
 
-    List<SyncedItem>? itemsToDownload = [];
+    final itemsToDownload = <SyncedItem>[];
 
     SyncedItem seriesItem = await createSyncItem(response.bodyOrThrow);
     newItems.add(seriesItem);
@@ -1408,6 +1437,7 @@ extension SyncNotifierHelpers on SyncNotifier {
         fields: [
           ItemFields.mediastreams,
           ItemFields.mediasources,
+          ItemFields.candownload,
           ItemFields.overview,
           ItemFields.mediasourcecount,
           ItemFields.airtime,
@@ -1438,7 +1468,14 @@ extension SyncNotifierHelpers on SyncNotifier {
 
       for (final (ep, newEpisode) in episodeResults) {
         newItems.add(newEpisode);
-        if (episode?.id == ep.id || newSeason.id == season?.id && !await newEpisode.videoFile.exists()) {
+        if (shouldQueueSeriesEpisode(
+          selectedEpisodeId: episode?.id,
+          selectedSeasonId: season?.id,
+          episodeId: ep.id,
+          seasonId: newSeason.id,
+          canDownload: ep.canDownload,
+          alreadyDownloaded: await newEpisode.videoFile.exists(),
+        )) {
           itemsToDownload.add(newEpisode);
         }
       }
@@ -1446,13 +1483,31 @@ extension SyncNotifierHelpers on SyncNotifier {
 
     await _db.insertMultipleEntries(newItems);
 
-    for (var i = 0; i < itemsToDownload.length; i++) {
-      final item = itemsToDownload[i];
-      //No need to await file sync happens in the background
-      syncFile(item, false, transcodeModel: transcodeModel);
-    }
+    // Prepare one leaf at a time instead of firing dozens of concurrent
+    // metadata/stream requests when the user downloads a whole series.
+    unawaited(_queueSeriesDownloads(itemsToDownload, transcodeModel));
 
     return seriesItem;
+  }
+
+  Future<void> _queueSeriesDownloads(List<SyncedItem> items, TranscodeDownloadModel? transcodeModel) async {
+    final account = ref.read(userProvider);
+    var failures = 0;
+    for (final item in items) {
+      if (!mounted) return;
+      final current = ref.read(userProvider);
+      if (current?.id != account?.id || current?.credentials.serverId != account?.credentials.serverId ||
+          current?.credentials.url != account?.credentials.url) return;
+      try {
+        if (await syncFile(item, false, transcodeModel: transcodeModel) != true) failures++;
+      } catch (error) {
+        log('Unable to queue download ${item.id}: $error');
+        failures++;
+      }
+    }
+    if (failures > 0 && mounted) {
+      FladderSnack.show('$failures download(s) could not be queued. Retry from Downloads.');
+    }
   }
 
   Future<SyncedItem?> syncPhotoAlbum(String? albumId, {PhotoModel? photo}) async {

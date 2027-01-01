@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
+import 'package:background_downloader/background_downloader.dart';
 import 'package:fladder/models/items/season_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
@@ -12,7 +13,6 @@ import 'package:fladder/providers/sync/sync_provider_helpers.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
-import 'package:fladder/screens/syncing/sync_item_details.dart';
 import 'package:fladder/util/localization_helper.dart';
 
 bool offersOfflineDownload(ItemBaseModel item) =>
@@ -25,10 +25,11 @@ Future<void> openOfflineDownload(BuildContext context, WidgetRef ref, ItemBaseMo
     final sync = ref.read(syncProvider.notifier);
     final existing = await sync.getSyncedItem(item.id);
     if (!context.mounted) return;
-    final active = ref.read(activeDownloadTasksProvider).any((task) => task.taskId == item.id);
+    final status = ref.read(downloadTasksProvider(item.id)).status;
+    final active = {TaskStatus.enqueued, TaskStatus.running, TaskStatus.waitingToRetry, TaskStatus.paused}.contains(status);
     final container = item is SeriesModel || item is SeasonModel || !item.playAble;
-    if (existing != null && (existing.videoFile.existsSync() || active || container)) {
-      await showSyncItemDetails(context, existing, ref);
+    if (!container && existing != null && (existing.videoFile.existsSync() || active)) {
+      FladderSnack.show(active ? 'Download already queued. Manage it in Downloads.' : 'Already downloaded. Manage it in Downloads.', context: context);
       return;
     }
 
@@ -57,16 +58,24 @@ Future<void> openOfflineDownload(BuildContext context, WidgetRef ref, ItemBaseMo
       return;
     }
 
-    if (existing != null) {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.localized.downloadFile(item.type.label(context.localized).toLowerCase())),
+        content: Text('Download "${item.name}" for offline playback?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.localized.cancel)),
+          FilledButton(autofocus: true, onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Download')),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    // Containers must go through the series/season expansion path, even if
+    // their metadata was registered by an earlier download. No second dialog.
+    if (existing != null && !container) {
       await sync.syncSyncedItem(context, existing);
     } else {
       await sync.addSyncItem(context, item);
-      if (item is SeriesModel && context.mounted) {
-        final registered = await sync.getSyncedItem(item.id);
-        if (registered != null && context.mounted) {
-          await showSyncItemDetails(context, registered, ref);
-        }
-      }
     }
   } catch (_) {
     if (context.mounted) {

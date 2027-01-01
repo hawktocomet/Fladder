@@ -2,7 +2,6 @@ import 'dart:developer';
 
 import 'package:material_ui/material_ui.dart' hide ConnectionState;
 
-import 'package:background_downloader/background_downloader.dart';
 import 'package:chopper/chopper.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,8 +19,8 @@ import 'package:fladder/models/items/season_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/items/trick_play_model.dart';
 import 'package:fladder/models/playback/direct_playback_model.dart';
+import 'package:fladder/models/playback/lite_playback_policy.dart';
 import 'package:fladder/models/playback/offline_playback_model.dart';
-import 'package:fladder/models/playback/playback_options_dialogue.dart';
 import 'package:fladder/models/playback/playback_queue_source.dart';
 import 'package:fladder/models/playback/playback_queue_state.dart';
 import 'package:fladder/models/playback/transcode_playback_model.dart';
@@ -223,11 +222,15 @@ class PlaybackModelHelper {
     PlaybackQueueSource? queueSource,
   }) async {
     final ItemBaseModel? syncedItemModel = syncedItem?.itemModel;
-    if (syncedItemModel == null || syncedItem == null || !await syncedItem.videoFile.exists()) return null;
+    if (syncedItemModel == null || syncedItem == null ||
+        ref.read(activeDownloadTasksProvider).any((task) => task.taskId == syncedItem.id) ||
+        !await syncedItem.videoFile.exists() || await syncedItem.videoFile.length() == 0) return null;
 
     final children = await ref.read(syncProvider.notifier).getSiblings(syncedItem);
 
-    final syncedItems = children.where((element) => element.videoFile.existsSync()).toList();
+    final activeIds = ref.read(activeDownloadTasksProvider).map((task) => task.taskId).toSet();
+    final syncedItems = children.where((element) => !activeIds.contains(element.id) &&
+        element.hasVideoFile && element.videoFile.existsSync() && element.videoFile.lengthSync() > 0).toList();
     final itemQueue = syncedItems.map((e) => e.itemModel).nonNulls;
 
     return OfflinePlaybackModel(
@@ -279,31 +282,10 @@ class PlaybackModelHelper {
 
       SyncedItem? syncedItem = await ref.read(syncProvider.notifier).getSyncedItem(fullItem.id);
 
-      final firstItemIsSynced = syncedItem != null && syncedItem.status == TaskStatus.complete;
-
       final actualStartPosition = startPosition ?? fullItem.userData.playBackPosition;
-
-      final options = {
-        PlaybackType.directStream,
-        PlaybackType.transcode,
-        if (firstItemIsSynced) PlaybackType.offline,
-      };
-
-      final isOffline = ref.read(offlineStateProvider);
-
-      if (firstItemToPlay is AudioModel && firstItemIsSynced) {
-        final offlinePlayback = await _createOfflinePlaybackModel(
-          fullItem,
-          item.streamModel,
-          syncedItem,
-          oldModel: oldModel,
-          queueSource: effectiveQueueSource,
-        );
-
-        if (offlinePlayback != null) {
-          return offlinePlayback;
-        }
-      }
+      // JellyService returns HTTP 202 when it supplied cached local metadata
+      // after a server failure, even if Android is still connected to Wi-Fi.
+      final isOffline = ref.read(offlineStateProvider) || fullItemResponse.statusCode == 202;
 
       Future<PlaybackModel?> getOfflineModel() => _createOfflinePlaybackModel(
             fullItem,
@@ -323,26 +305,13 @@ class PlaybackModelHelper {
             startPosition: actualStartPosition,
           );
 
-      if (((showPlaybackOptions || firstItemIsSynced) && !isOffline) && context != null) {
-        final playbackType = await showPlaybackTypeSelection(
-          context: context,
-          options: options,
-        );
-
-        if (!context.mounted) return null;
-
-        return switch (playbackType) {
-          PlaybackType.directStream || PlaybackType.transcode || PlaybackType.tv => await getServerModel(playbackType!),
-          PlaybackType.offline => await getOfflineModel(),
-          null => null,
-        };
-      }
-
-      if (isOffline) {
-        return await getOfflineModel();
-      }
-
-      return await getServerModel(PlaybackType.directStream) ?? await getOfflineModel();
+      return await selectLitePlayback<PlaybackModel>(
+        serverReachable: !isOffline,
+        direct: () => getServerModel(PlaybackType.directStream),
+        transcode: () => getServerModel(PlaybackType.transcode),
+        offline: getOfflineModel,
+        allowTranscodeRetry: forcedPlaybackType == null,
+      );
     } catch (e) {
       log("Error creating playback model: ${e.toString()}");
       return null;

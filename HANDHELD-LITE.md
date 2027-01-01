@@ -78,3 +78,11 @@ Actual device validation is required before calling this a stable release.
 - Stream an episode, watch or seek well into the middle, exit with B and immediately reopen it. Resume and restart should be offered according to the saved timestamp. Resume should seek to the checkpoint; restart should begin at zero. Repeat after closing and reopening the app.
 - Repeat with an already-downloaded episode with the server unreachable, including an individual episode whose parent metadata is not cached. Check position recovery after reconnect. Jellyfin's configured resume thresholds apply to streams; offline playback retains the existing 5%/90% thresholds for known runtimes.
 - Recheck previous/next, audio/subtitles, offline downloads, aspect ratio and in-place APK update before promoting to the first stable release.
+
+### Preview 14 validation
+
+- Confirm once; verify whole-series, season, episode and movie downloads start automatically. Check scope, duplicate requests, existing downloads, failed enqueue, interruption and recovery. Existing media is not moved or deleted.
+- Play a downloaded title while Jellyfin is reachable, then with Jellyfin unreachable (including Wi-Fi still connected). No playback-type chooser should appear; verify direct streaming, server-negotiated transcoding and local playback. Test actual decoder/connection failures separately.
+- Navigate up/down in seasons without an overview, with one episode, and with many episodes/specials. Test both directions and scroll fallback; repeat in Grid, Compact and List layouts. Ensure dialogs still keep their own focus.
+- Confirm sidebar logo and clock, and player clock/battery/charging state immediately left of Close. They must not be focus targets; player status hides with overlay. Check small and large displays, sleep and wake.
+- Before stable release, run the full MAINTAINING.md qualification checklist, including multiple servers/accounts, download interruption/recovery, sleep/display changes and actionable failure messages.

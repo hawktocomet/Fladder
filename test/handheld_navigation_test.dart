@@ -245,6 +245,53 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('detail navigation skips absent overview and wins over a child arrow handler', (tester) async {
+    final scroll = ScrollController();
+    final action = FocusNode(debugLabel: 'Download');
+    final episode = FocusNode(debugLabel: 'Episode 1');
+    addTearDown(() {
+      scroll.dispose();
+      action.dispose();
+      episode.dispose();
+    });
+    await tester.pumpWidget(harness(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          height: 220,
+          width: 300,
+          child: DetailPageFocus(
+            controller: scroll,
+            child: SingleChildScrollView(
+              controller: scroll,
+              child: Column(children: [
+                Focus(
+                  canRequestFocus: false,
+                  onKeyEvent: (_, event) => event.logicalKey == LogicalKeyboardKey.arrowDown
+                      ? KeyEventResult.handled : KeyEventResult.ignored,
+                  child: TextButton(focusNode: action, onPressed: () {}, child: const Text('Download')),
+                ),
+                // No overview/focus node between the header and first episode.
+                const SizedBox(height: 240),
+                TextButton(focusNode: episode, onPressed: () {}, child: const Text('Episode 1')),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ));
+    action.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(episode.hasFocus, isTrue);
+    expect(scroll.offset, greaterThan(0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(action.hasFocus, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final count in [1, 12]) {
     testWidgets('first episode is visible and reachable in a $count-item detail list', (tester) async {
       final header = FocusNode(debugLabel: 'Layout');
