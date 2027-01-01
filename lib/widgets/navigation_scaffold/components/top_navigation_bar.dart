@@ -12,7 +12,6 @@ import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
@@ -151,13 +150,6 @@ class TopNavigationBar extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.center,
                           mainAxisSize: MainAxisSize.max,
                           children: [
-                            SizedBox(
-                              height: 45,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: actionButton(context).normal,
-                              ),
-                            ),
                             Flexible(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
@@ -240,18 +232,6 @@ class TopNavigationBar extends ConsumerWidget {
     );
   }
 
-  AdaptiveFab actionButton(BuildContext context) {
-    return ((currentIndex >= 0 && currentIndex < destinations.length)
-            ? destinations[currentIndex].floatingActionButton
-            : null) ??
-        AdaptiveFab(
-          context: context,
-          title: context.localized.search,
-          key: const Key("Search"),
-          onPressed: () => context.router.navigate(LibrarySearchRoute()),
-          child: const Icon(IconsaxPlusLinear.search_normal_1),
-        );
-  }
 }
 
 void _focusTopBar() {

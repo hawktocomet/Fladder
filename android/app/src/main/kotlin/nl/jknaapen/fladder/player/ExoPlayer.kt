@@ -2,8 +2,6 @@ package nl.jknaapen.fladder.player
 
 import PlaybackState
 import android.app.ActivityManager
-import android.os.Handler
-import android.os.Looper
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
@@ -24,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.getSystemService
-import androidx.core.os.postDelayed
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -199,23 +196,17 @@ internal fun ExoPlayer(
                 super.onTracksChanged(tracks)
                 val subTracks = exoPlayer.getSubtitleTracks()
                 val audioTracks = exoPlayer.getAudioTracks()
-
-                val subsInitialized = VideoPlayerObject.implementation.subsInitialized
+                VideoPlayerObject.exoSubTracks.value = subTracks
+                VideoPlayerObject.exoAudioTracks.value = audioTracks
 
                 if (subTracks.isEmpty() && audioTracks.isEmpty()) return
-
-                if (!subsInitialized) {
-                    VideoPlayerObject.implementation.subsInitialized = true
-                    val playbackData = VideoPlayerObject.implementation.playbackData.value
-                    Handler(Looper.getMainLooper()).postDelayed(delayInMillis = 1.seconds.inWholeMilliseconds) {
-                        playbackData?.let {
-                            exoPlayer.properlySetSubAndAudioTracks(it)
-                        }
-                        VideoPlayerObject.exoSubTracks.value = subTracks
-                        VideoPlayerObject.exoAudioTracks.value = audioTracks
+                val implementation = VideoPlayerObject.implementation
+                if (!implementation.subsInitialized) {
+                    implementation.subsInitialized = true
+                    implementation.playbackData.value?.let {
+                        exoPlayer.properlySetSubAndAudioTracks(it)
                     }
                 }
-
             }
         }
         exoPlayer.addListener(listener)

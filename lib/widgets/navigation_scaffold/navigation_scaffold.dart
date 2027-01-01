@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart' hide ConnectionState;
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
-import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
@@ -19,13 +19,12 @@ import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/screens/shared/nested_bottom_appbar.dart';
 import 'package:fladder/screens/video_player/audio_player_full_screen.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/drawer_back_gesture.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/drawer_peek.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/fladder_app_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/floating_player_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_drawer.dart';
 import 'package:fladder/widgets/shared/animated_visibility.dart';
 import 'package:fladder/widgets/shared/hide_on_scroll.dart';
 import 'package:fladder/widgets/shared/status_banners.dart';
@@ -99,7 +98,6 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         }
       });
     });
-    final views = ref.watch(viewsProvider.select((value) => value.views));
     final playerState = ref.watch(mediaPlaybackProvider.select((value) => value.state));
     final currentItem = ref.watch(playBackModel.select((value) => value?.item));
     final showPlayerBar = playerState == VideoPlayerState.minimized;
@@ -130,16 +128,6 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
 
     final fullScreenChildRoute = fullScreenRoutes.contains(context.router.current.name);
 
-    final drawer = !showAudioFullScreen &&
-        (isLibraryPaneRoute(currentLocation) || homeRoutes.any((element) => element.name.contains(currentLocation)))
-        ? NestedNavigationDrawer(
-            toggleExpanded: (value) => _key.currentState?.closeDrawer(),
-            views: views,
-            destinations: widget.destinations,
-            currentLocation: currentLocation,
-            currentIndex: currentIndex,
-          )
-        : null;
 
     Widget buildMainScaffold(BuildContext scaffoldContext) {
       final scaffold = Scaffold(
@@ -158,7 +146,6 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
             !showAudioFullScreen && AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single && isHomeScreen
                 ? widget.destinations.elementAtOrNull(currentIndex)?.floatingActionButton?.normal
                 : null,
-        drawer: drawer != null ? DrawerBackGesture(child: drawer) : null,
         bottomNavigationBar: AdaptiveLayout.viewSizeOf(scaffoldContext) == ViewSize.television
             ? SizedBox(height: calculatedBottomViewPadding)
             : AnimatedVisibility(
@@ -175,15 +162,26 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: widget.destinations
-                            .map(
-                              (destination) => destination.toNavigationButton(
+                        children: [
+                          for (final destination in widget.destinations)
+                            Expanded(
+                              child: destination.toNavigationButton(
                                 widget.currentRouteName == destination.route?.routeName,
                                 false,
                                 false,
+                                compactRail: true,
                               ),
-                            )
-                            .toList(),
+                            ),
+                          Expanded(
+                            child: NavigationButton(
+                              label: context.localized.settings,
+                              icon: const Icon(IconsaxPlusLinear.setting_3),
+                              selectedIcon: const Icon(IconsaxPlusBold.setting_3),
+                              compactRail: true,
+                              onPressed: () => context.router.push(const SettingsRoute()),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -205,18 +203,11 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
                     currentLocation: currentLocation,
                     drawerKey: _key,
                   ),
-                  if (drawer != null && AdaptiveLayout.inputDeviceOf(scaffoldContext) == InputDevice.touch)
-                    const DrawerEdgeBlocker(),
                 ],
               )
             : null,
       );
-      if (drawer == null) return scaffold;
-      return DrawerPeek(
-        drawer: drawer,
-        canPeek: () => _key.currentState?.isDrawerOpen == false,
-        child: scaffold,
-      );
+      return scaffold;
     }
 
     final Widget audioOverlay = showAudioFullScreen

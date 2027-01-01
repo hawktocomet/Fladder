@@ -18,7 +18,7 @@ import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 
 /// Opening a library is not a search. This screen has just the selected
-/// library's name, a back/refresh action, and its media grid.
+/// library's name, back action, view/sort controls, and its media grid.
 class LibraryBrowseScreen extends ConsumerStatefulWidget {
   const LibraryBrowseScreen({required this.view, super.key}) : favoriteRevision = null;
   const LibraryBrowseScreen.favorites({required this.favoriteRevision, super.key}) : view = null;
@@ -107,11 +107,6 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
                       },
                     ),
                     LiteLayoutButton(scope: scope),
-                    IconButton(
-                      tooltip: context.localized.forceRefresh,
-                      onPressed: state.loading ? null : _refresh,
-                      icon: const Icon(IconsaxPlusLinear.refresh),
-                    ),
                   ],
                 ),
               ),
@@ -136,7 +131,7 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
                           ? FilledButton.icon(
                               onPressed: _refresh,
                               icon: const Icon(IconsaxPlusLinear.refresh),
-                              label: Text(context.localized.forceRefresh),
+                              label: const Text('Try again'),
                             )
                           : Text(widget.favorites ? 'Favorite a movie or show to see it here.' : context.localized.noItemsToShow),
                 ),
@@ -154,7 +149,7 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
                   child: FilledButton.icon(
                     onPressed: _refresh,
                     icon: const Icon(IconsaxPlusLinear.refresh),
-                    label: Text(context.localized.forceRefresh),
+                    label: const Text('Try again'),
                   ),
                 ),
               ),

@@ -109,6 +109,9 @@ class VideoPlayerImplementation(
 
                 val mediaItem = mediaItemBuilder.build()
 
+                subsInitialized = false
+                VideoPlayerObject.exoAudioTracks.value = emptyList()
+                VideoPlayerObject.exoSubTracks.value = emptyList()
                 player?.playWhenReady = false
                 player?.stop()
                 player?.clearMediaItems()
@@ -120,7 +123,6 @@ class VideoPlayerImplementation(
                     player?.seekTo(startPosition)
                 }
                 callback(Result.success(true))
-                subsInitialized = false
 
                 // Apply refresh rate before starting playback so the mode switch doesn't interrupt video
                 val activity = VideoPlayerObject.currentActivity
@@ -203,31 +205,19 @@ fun ExoPlayer.properlySetSubAndAudioTracks(playableData: PlayableData) {
         return
     }
     try {
-        val currentSubIndex = playableData.defaultSubtrack
-        val indexOfSubtitleTrack =
-            playableData.subtitleTracks.indexOfFirst { it.index == currentSubIndex }
-        val internalSubTracks = this.getSubtitleTracks()
+        val sub = playableData.subtitleTracks.filter { it.index >= 0L }
+        val orderedSub = sub.filterNot { it.external } + sub.filter { it.external && !it.url.isNullOrEmpty() }
+        val wantedSubIndex = orderedSub.indexOfFirst { it.index == playableData.defaultSubtrack }
+        val wantedSub = getSubtitleTracks().getOrNull(wantedSubIndex)
+        if (wantedSub == null) clearSubtitleTrack() else setInternalSubtitleTrack(wantedSub)
 
-        val wantedSubIndex = indexOfSubtitleTrack - 1
-        if (wantedSubIndex < 0) {
-            clearSubtitleTrack()
-        } else {
-            enableSubtitles()
-            setInternalSubtitleTrack(internalSubTracks[wantedSubIndex])
-        }
-
-        val currentAudioIndex = playableData.defaultAudioTrack
-        val indexOfAudioTrack =
-            playableData.audioTracks.indexOfFirst { it.index == currentAudioIndex }
-        val internalAudioTracks = this.getAudioTracks()
-
-        val wantedAudioIndex = indexOfAudioTrack - 1
-        if (wantedAudioIndex < 0) {
-            clearAudioTrack()
-        } else {
-            clearAudioTrack(false)
-            setInternalAudioTrack(internalAudioTracks[wantedAudioIndex])
-        }
+        val wantedAudioIndex = playableData.audioTracks.filter { it.index >= 0L }
+            .indexOfFirst { it.index == playableData.defaultAudioTrack }
+        val wantedAudio = getAudioTracks().getOrNull(wantedAudioIndex)
+        // An absent server default or a transcode with fewer native tracks
+        // must keep automatic audio enabled, not mute the entire movie.
+        clearAudioTrack(playableData.defaultAudioTrack == -1L)
+        if (wantedAudio != null) setInternalAudioTrack(wantedAudio)
     } catch (e: Exception) {
         e.printStackTrace()
     }

@@ -10,8 +10,11 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
 import 'package:fladder/models/view_model.dart';
+import 'package:fladder/models/views_model.dart';
 import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
+import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/providers/lite_browse_preferences.dart';
 import 'package:fladder/providers/lite_favorites_policy.dart';
@@ -22,6 +25,8 @@ import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/routes/library_browse_route.dart';
 import 'package:fladder/screens/library/library_browse_screen.dart';
+import 'package:fladder/screens/library/library_screen.dart';
+import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
@@ -82,6 +87,19 @@ ItemBaseModel movie(String id, {BaseItemKind kind = BaseItemKind.movie}) => Item
 
 Response<ServerQueryResult> page(List<ItemBaseModel> items, int total) =>
     Response(http.Response('', 200), ServerQueryResult(items: items, totalRecordCount: total));
+
+class StartupViewsNotifier extends ViewsNotifier {
+  StartupViewsNotifier(super.ref);
+
+  @override
+  Future<ViewsModel?> fetchViews() async {
+    state = ViewsModel(views: [
+      ViewModel.createEmpty('first-library', CollectionType.movies).copyWith(name: 'First movies'),
+      ViewModel.createEmpty('second-library', CollectionType.tvshows).copyWith(name: 'Second shows'),
+    ]);
+    return state;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -240,6 +258,46 @@ void main() {
     expect(reopened.read(liteSortProvider('library:movies')), LiteSort.newest);
     expect(LiteLayout.list.columns(680), 1);
     expect(LiteLayout.compact.columns(680), greaterThan(LiteLayout.grid.columns(680)));
+  });
+
+  testWidgets('first server library is focused before Android detects a controller', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          offlineStateProvider.overrideWithValue(false),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          viewsProvider.overrideWith((ref) => StartupViewsNotifier(ref)),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: FladderLocalizations.localizationsDelegates,
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AdaptiveLayout(
+            data: const AdaptiveLayoutModel(
+              viewSize: ViewSize.phone,
+              layoutMode: LayoutMode.single,
+              inputDevice: InputDevice.touch,
+              platform: TargetPlatform.android,
+              isDesktop: false,
+              posterDefaults: PosterDefaults(size: 250, ratio: 0.7),
+              controller: {},
+              sideBarWidth: 0, topBarHeight: 0, statusBarHeight: 0,
+            ),
+            child: const Scaffold(body: LibraryScreen()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final first = find.ancestor(of: find.text('First movies'), matching: find.byType(FocusButton));
+    final second = find.ancestor(of: find.text('Second shows'), matching: find.byType(FocusButton));
+    expect(tester.state<FocusButtonState>(first).focusNode.hasFocus, isTrue);
+    expect(tester.state<FocusButtonState>(second).focusNode.hasFocus, isFalse);
+    expect(find.byTooltip('Change view'), findsOneWidget);
+    expect(find.byType(IconButton), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('the dedicated library page loads nested movies without a search box', (tester) async {

@@ -12,7 +12,6 @@ import 'package:fladder/providers/sync/sync_provider_helpers.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
-import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/syncing/sync_button.dart';
 import 'package:fladder/screens/syncing/sync_item_details.dart';
 import 'package:fladder/shaders/fade_edges.dart';
@@ -20,10 +19,9 @@ import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/util/router_extension.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:fladder/widgets/shared/detail_page_focus.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 import 'package:fladder/widgets/shared/theme_overwrite.dart';
@@ -161,6 +159,12 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    final videoDetails = {
+      FladderItemType.movie,
+      FladderItemType.series,
+      FladderItemType.season,
+      FladderItemType.episode,
+    }.contains(widget.item?.type);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final horizontalBasePadding = size.width / 25;
     final safeArea = MediaQuery.paddingOf(context);
@@ -278,8 +282,9 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                   ],
                 ),
               ),
-              FocusScope(
-                autofocus: true,
+              DetailPageFocus(
+                enabled: videoDetails,
+                controller: _scrollController,
                 child: CustomScrollView(
                   controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -314,7 +319,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                           ),
                         ),
                         const Spacer(),
-                        AnimatedSize(
+                        if (!videoDetails && item != null)
+                          AnimatedSize(
                           duration: const Duration(milliseconds: 250),
                           child: Container(
                             decoration: BoxDecoration(
@@ -323,13 +329,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (item != null) ...[
-                                  if (!{
-                                    FladderItemType.movie,
-                                    FladderItemType.series,
-                                    FladderItemType.season,
-                                    FladderItemType.episode,
-                                  }.contains(item!.type))
-                                    ref.watch(syncedItemProvider(item)).when(
+                                  ref.watch(syncedItemProvider(item)).when(
                                         error: (error, stackTrace) => const SizedBox.shrink(),
                                         data: (syncedItem) {
                                           if (syncedItem == null &&
@@ -385,31 +385,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                     },
                                   ),
                                 ],
-                                if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer)
-                                  Tooltip(
-                                    message: context.localized.refresh,
-                                    child: IconButton(
-                                      onPressed: () => context.refreshData(),
-                                      icon: const Icon(IconsaxPlusLinear.refresh),
-                                    ),
-                                  ),
-                                if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single ||
-                                    AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
-                                  Container(
-                                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                                    child: const SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: SettingsUserIcon(),
-                                    ),
-                                  ),
-                                if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
-                                  Tooltip(
-                                      message: context.localized.home,
-                                      child: IconButton(
-                                        onPressed: () => context.navigateTo(const LibraryRoute()),
-                                        icon: const Icon(IconsaxPlusLinear.home),
-                                      )),
+
                               ],
                             ),
                           ),

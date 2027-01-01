@@ -71,15 +71,10 @@ fun ExoPlayer.setInternalAudioTrack(audioTrack: InternalTrack) {
 
 @OptIn(UnstableApi::class)
 fun ExoPlayer.clearAudioTrack(disable: Boolean = true) {
-    val selector = trackSelector as? DefaultTrackSelector ?: return
-    selector.setParameters(
-        selector.buildUponParameters()
-            .setRendererDisabled(C.TRACK_TYPE_AUDIO, disable)
-            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, disable)
-            .build()
-    )
-
-    this.trackSelectionParameters = selector.parameters.buildUpon()
+    // TRACK_TYPE_AUDIO is a media type, not a renderer array index.
+    this.trackSelectionParameters = this.trackSelectionParameters.buildUpon()
+        .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+        .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, disable)
         .build()
 }
 
@@ -113,15 +108,9 @@ fun ExoPlayer.getSubtitleTracks(): List<InternalTrack> {
 
 @OptIn(UnstableApi::class)
 fun ExoPlayer.clearSubtitleTrack() {
-    val selector = trackSelector as? DefaultTrackSelector ?: return
-    val newParams = selector.buildUponParameters()
-        .setRendererDisabled(C.TRACK_TYPE_TEXT, false)
-        .setPreferredTextLanguage(null)
+    this.trackSelectionParameters = this.trackSelectionParameters.buildUpon()
+        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-        .build()
-    selector.setParameters(newParams)
-
-    this.trackSelectionParameters = selector.parameters.buildUpon()
         .build()
 }
 

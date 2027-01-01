@@ -60,11 +60,12 @@ class DestinationModel {
   }
 
   NavigationButton toNavigationButton(bool selected, bool horizontal, bool expanded,
-      {bool navFocusNode = false, Widget? customIcon}) {
+      {bool navFocusNode = false, bool compactRail = false, Widget? customIcon}) {
     return NavigationButton(
       label: label,
       selected: selected,
       navFocusNode: navFocusNode,
+      compactRail: compactRail,
       badge: badge,
       onPressed: action,
       onLongPress: onLongPress,

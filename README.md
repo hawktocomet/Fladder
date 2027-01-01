@@ -17,7 +17,7 @@ This is a prerelease. Tested by the maintainer on a Retroid Pocket Duo Lite; oth
 
 ## What makes it Lite?
 
-- Library first: open the actual Jellyfin collections, with no dashboard or recommendation feeds.
+- Library first: open the actual Jellyfin collections, with the first collection highlighted and no dashboard, global search screen or recommendation feeds in the normal navigation.
 - Artwork-first browsing: cycle Grid, Compact or List directly; sort titles A–Z, Newest or Year. The app remembers each library’s choices.
 - Favorites: favorite a movie or whole TV show, then open Favorites from the main navigation. Seasons and individual episodes do not have favorite controls.
 - Clean details: retain backdrops, logos, season covers, episode thumbnails, play/resume, download and watched state without cast/recommendation clutter.
@@ -25,7 +25,7 @@ This is a prerelease. Tested by the maintainer on a Retroid Pocket Duo Lite; oth
 - Choose internal storage or removable SD storage for new downloads. Existing downloads stay in their original location.
 - Native Android playback (Media3/ExoPlayer) by default, including audio and embedded subtitle selection.
 - D-pad and left-stick navigation; smooth focus scrolling; touch remains available.
-- Minimal settings: server URLs, account switching, download storage and releases.
+- Minimal settings: one labeled Settings destination for server URLs, account switching, download storage and releases.
 - Full-screen media playback and support for ordinary Android display switching.
 
 ## Controller controls
@@ -35,7 +35,7 @@ This is a prerelease. Tested by the maintainer on a Retroid Pocket Duo Lite; oth
 | D-pad / left stick | Navigate | Navigate visible controls |
 | A | Select | Reveal controls; then select |
 | B | Return to sidebar / back | Close picker, hide controls, then exit |
-| X | Search | — |
+| X | — | — |
 | Y | Item actions | — |
 | Start | — | Play / pause immediately |
 | L1 / R1 | — | Seek backward / forward 10 seconds |

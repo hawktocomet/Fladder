@@ -13,6 +13,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.d
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/routes/library_browse_route.dart';
 import 'package:fladder/widgets/shared/focus_row.dart';
+import 'package:fladder/widgets/shared/detail_page_focus.dart';
 import 'package:fladder/widgets/shared/grid_focus_traveler.dart';
 
 Widget harness(Widget child) => ProviderScope(
@@ -135,6 +136,57 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pumpAndSettle();
     expect(nodes[1].hasFocus, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('episode focus can return from a lower synopsis to playback actions', (tester) async {
+    final play = FocusNode(debugLabel: 'Play');
+    final overview = FocusNode(debugLabel: 'Overview');
+    final scroll = ScrollController();
+    addTearDown(() {
+      play.dispose();
+      overview.dispose();
+      scroll.dispose();
+    });
+    await tester.pumpWidget(harness(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 300,
+          height: 240,
+          child: DetailPageFocus(
+            controller: scroll,
+            child: SingleChildScrollView(
+              controller: scroll,
+              child: Column(
+                children: [
+                  FocusRow(child: TextButton(focusNode: play, onPressed: () {}, child: const Text('Play'))),
+                  const SizedBox(height: 360),
+                  SizedBox(
+                    height: 80,
+                    child: TextButton(focusNode: overview, onPressed: () {}, child: const Text('Overview')),
+                  ),
+                  const SizedBox(height: 350),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    play.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(overview.hasFocus, isTrue);
+    expect(scroll.offset, greaterThan(0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(overview.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(play.hasFocus, isTrue);
+    expect(scroll.offset, closeTo(0, 1));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

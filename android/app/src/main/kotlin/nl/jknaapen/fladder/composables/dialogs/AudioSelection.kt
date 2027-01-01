@@ -31,11 +31,12 @@ fun AudioPicker(
     onDismissRequest: () -> Unit,
 ) {
     val selectedIndex by VideoPlayerObject.currentAudioTrackIndex.collectAsState()
-    val audioTracks by VideoPlayerObject.audioTracks.collectAsState(emptyList())
-    val internalAudioTracks by VideoPlayerObject.exoAudioTracks.collectAsState(emptyList())
+    val playbackData by VideoPlayerObject.implementation.playbackData.collectAsState()
+    val audioTracks = playbackData?.audioTracks.orEmpty()
+    val internalAudioTracks by VideoPlayerObject.exoAudioTracks.collectAsState()
 
     if (internalAudioTracks.isEmpty()) {
-        LaunchedEffect(Unit) { onDismissRequest() }
+        TrackPickerEmpty("No audio tracks available", onDismissRequest)
         return
     }
 
@@ -50,25 +51,25 @@ fun AudioPicker(
         if (selectedIndex == -1) {
             listState.scrollToItem(0)
             withFrameNanos { }
-            focusOffTrack.requestFocus()
+            runCatching { focusOffTrack.requestFocus() }
             return@LaunchedEffect
         }
 
-        val serverTrackIndex = audioTracks.indexOfFirst { it.index == selectedIndex.toLong() }
+        val serverTrackIndex = audioTracks.filter { it.index >= 0L }.indexOfFirst { it.index == selectedIndex.toLong() }
 
-        if (serverTrackIndex <= 0 || serverTrackIndex - 1 !in internalAudioTracks.indices) {
+        if (serverTrackIndex !in internalAudioTracks.indices) {
             listState.scrollToItem(0)
             withFrameNanos { }
-            focusOffTrack.requestFocus()
+            runCatching { focusOffTrack.requestFocus() }
             return@LaunchedEffect
         }
 
-        val internalIndex = serverTrackIndex - 1
+        val internalIndex = serverTrackIndex
         val lazyColumnIndex = internalIndex + 1
 
         listState.scrollToItem(lazyColumnIndex)
         withFrameNanos { }
-        focusRequesters[internalAudioTracks[internalIndex]]?.requestFocus()
+        runCatching { focusRequesters[internalAudioTracks[internalIndex]]?.requestFocus() }
     }
 
     LazyColumn(
@@ -97,7 +98,7 @@ fun AudioPicker(
         }
 
         internalAudioTracks.forEachIndexed { index, track ->
-            val serverTrack = audioTracks.elementAtOrNull(index + 1)
+            val serverTrack = audioTracks.filter { it.index >= 0L }.elementAtOrNull(index)
             val selected = serverTrack?.index?.toInt() == selectedIndex
 
             item {
@@ -112,7 +113,7 @@ fun AudioPicker(
                     },
                     selected = selected
                 ) {
-                    Text(serverTrack?.name ?: "Audio track ${index + 1}")
+                    Text(serverTrack?.name ?: track.label)
                 }
             }
         }

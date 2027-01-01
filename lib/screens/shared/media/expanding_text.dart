@@ -6,6 +6,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/screens/shared/flat_button.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/ensure_visible.dart';
 
@@ -42,19 +43,8 @@ class _ExpandingTextState extends ConsumerState<ExpandingText> {
     final useFlatButton = isDpad || widget.disableBottomButton;
     final int maxLength = 200;
     final bool canExpand = (widget.text.length - maxLength) > maxLength * 0.1;
-    return FlatButton(
-      onTap: canExpand && useFlatButton
-          ? toggleState
-          : isDpad
-              ? () {}
-              : null,
-      onFocusChange: widget.onFocusChange ??
-          (value) {
-            if (value) {
-              context.ensureVisible();
-            }
-          },
-      child: AnimatedSize(
+    final onFocus = widget.onFocusChange ?? (value) { if (value) context.ensureVisible(); };
+    final content = AnimatedSize(
         duration: const Duration(milliseconds: 250),
         alignment: Alignment.topCenter,
         child: Column(
@@ -71,6 +61,9 @@ class _ExpandingTextState extends ConsumerState<ExpandingText> {
                   (!expanded && canExpand ? ' ....' : ''),
               textStyle: Theme.of(context).textTheme.bodyLarge,
             ),
+            if (canExpand && isDpad)
+              Text(expanded ? context.localized.showLess : context.localized.showMore,
+                style: Theme.of(context).textTheme.labelMedium),
             if (canExpand && !useFlatButton)
               Transform.translate(
                 offset: const Offset(-10, 0),
@@ -83,7 +76,18 @@ class _ExpandingTextState extends ConsumerState<ExpandingText> {
               ),
           ],
         ),
-      ),
+      );
+    if (isDpad) {
+      return FocusButton(
+        onTap: canExpand ? toggleState : () {},
+        onFocusChanged: onFocus,
+        child: content,
+      );
+    }
+    return FlatButton(
+      onTap: canExpand && useFlatButton ? toggleState : null,
+      onFocusChange: onFocus,
+      child: content,
     );
   }
 }

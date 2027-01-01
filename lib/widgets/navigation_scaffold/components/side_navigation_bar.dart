@@ -8,16 +8,12 @@ import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/collapse_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_buttons.dart';
 import 'package:fladder/widgets/shared/custom_tooltip.dart';
 
@@ -42,9 +38,6 @@ class SideNavigationRail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final textDirection = Directionality.of(context);
     final isRtl = textDirection == TextDirection.rtl;
-    final expandedSideBar = ref.watch(clientSettingsProvider.select((value) => value.expandSideBar));
-
-    final expandedWidth = 200.0;
 
     final padding = MediaQuery.paddingOf(context);
     final directionalPadding = EdgeInsetsDirectional.fromSTEB(
@@ -57,8 +50,6 @@ class SideNavigationRail extends ConsumerWidget {
     final tooltipPosition = isRtl ? TooltipPosition.left : TooltipPosition.right;
 
     final largeBar = AdaptiveLayout.layoutModeOf(context) != LayoutMode.single;
-    final fullyExpanded = largeBar ? expandedSideBar : false;
-    final shouldExpand = fullyExpanded;
     final isDesktop = AdaptiveLayout.of(context).isDesktop;
 
     final railPadding = directionalPadding
@@ -80,7 +71,7 @@ class SideNavigationRail extends ConsumerWidget {
         )) &&
         !topBarNoBlurRoutes.contains(context.router.current.name);
 
-    final blurWidth = (shouldExpand ? expandedWidth : collapsedWidth) + 25;
+    final blurWidth = collapsedWidth + 25;
 
     final surfaceColor = Theme.of(context).colorScheme.surface;
 
@@ -89,7 +80,7 @@ class SideNavigationRail extends ConsumerWidget {
         AdaptiveLayout(
           data: AdaptiveLayout.of(context).copyWith(
             // -0.1 offset to fix single visible pixel line
-            sideBarWidth: (fullyExpanded ? expandedWidth : collapsedWidth) - 0.1,
+            sideBarWidth: collapsedWidth - 0.1,
           ),
           child: child,
         ),
@@ -144,54 +135,28 @@ class SideNavigationRail extends ConsumerWidget {
             alignment: AlignmentDirectional.topStart,
             child: FocusTraversalGroup(
               policy: _RailTraversalPolicy(),
-              child: IgnorePointer(
+              child: ExcludeFocus(
+                excluding: !hasOverlay || fullScreenChildRoute,
+                child: IgnorePointer(
                 ignoring: !hasOverlay || fullScreenChildRoute,
                 child: AnimatedOpacity(
                   duration: const Duration(milliseconds: 250),
                   opacity: !fullScreenChildRoute ? 1 : 0,
                   child: SizedBox(
-                    width: shouldExpand ? expandedWidth : collapsedWidth,
+                    width: collapsedWidth,
                     child: Padding(
                       key: const Key('navigation_rail'),
                       padding: railPadding,
                       child: Column(
                         spacing: 2,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            child: CollapseButton(
-                              label: shouldExpand ? Expanded(child: Text(context.localized.navigation)) : null,
-                              keepVisible: !(largeBar && expandedSideBar),
-                              icon: Icon(
-                                largeBar && expandedSideBar ? IconsaxPlusLinear.sidebar_left : IconsaxPlusLinear.menu,
-                                color: Theme.of(context).colorScheme.onSurface.withValues(
-                                      alpha: largeBar && expandedSideBar ? 0.65 : 1,
-                                    ),
-                              ),
-                              onPressed: !largeBar
-                                  ? () => scaffoldKey.currentState?.openDrawer()
-                                  : () => ref
-                                      .read(clientSettingsProvider.notifier)
-                                      .update((state) => state.copyWith(expandSideBar: !state.expandSideBar)),
-                            ),
-                          ),
-                          if (largeBar) ...[
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 4).copyWith(bottom: expandedSideBar ? 10 : 0),
-                              child: AnimatedFadeSize(
-                                duration: const Duration(milliseconds: 250),
-                                child: shouldExpand ? actionButton(context).extended : actionButton(context).normal,
-                              ),
-                            ),
-                          ],
                           Expanded(
                             child: SideNavigationButtons(
                               largeBar: largeBar,
                               destinations: destinations,
                               tooltipPosition: tooltipPosition,
                               currentIndex: currentIndex,
-                              shouldExpand: shouldExpand,
+                              shouldExpand: false,
                             ),
                           ),
                           NavigationButton(
@@ -199,10 +164,9 @@ class SideNavigationRail extends ConsumerWidget {
                             selected: currentLocation.contains(const SettingsRoute().routeName),
                             selectedIcon: const Icon(IconsaxPlusBold.setting_3),
                             horizontal: true,
-                            expanded: shouldExpand,
-                            icon: const SizedBox.shrink(),
-                            customIcon: const ExcludeFocusTraversal(
-                                child: SizedBox.square(dimension: 40, child: SettingsUserIcon())),
+                            expanded: false,
+                            compactRail: true,
+                            icon: const Icon(IconsaxPlusLinear.setting_3),
                             onPressed: () {
                               context.router.push(const SettingsRoute());
                             },
@@ -213,6 +177,7 @@ class SideNavigationRail extends ConsumerWidget {
                   ),
                 ),
               ),
+              ),
             ),
           ),
         ),
@@ -220,18 +185,6 @@ class SideNavigationRail extends ConsumerWidget {
     );
   }
 
-  AdaptiveFab actionButton(BuildContext context) {
-    return ((currentIndex >= 0 && currentIndex < destinations.length)
-            ? destinations[currentIndex].floatingActionButton
-            : null) ??
-        AdaptiveFab(
-          context: context,
-          title: context.localized.search,
-          key: const Key("Search"),
-          onPressed: () => context.router.navigate(LibrarySearchRoute()),
-          child: const Icon(IconsaxPlusLinear.search_normal_1),
-        );
-  }
 }
 
 class _RailTraversalPolicy extends ReadingOrderTraversalPolicy {

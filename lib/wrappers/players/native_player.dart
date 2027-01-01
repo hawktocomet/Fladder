@@ -149,7 +149,8 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
       currentItem: nativeCurrentItem,
       startPosition: startPosition.inMilliseconds,
       description: model.item.overview.summary,
-      defaultAudioTrack: model.mediaStreams?.defaultAudioStreamIndex ?? 1,
+      defaultAudioTrack: model.mediaStreams?.defaultAudioStreamIndex ??
+          model.mediaStreams?.audioStreams.firstOrNull?.index ?? 1,
       nextVideo: model.nextVideo?.toSimpleItem(context),
       previousVideo: model.previousVideo?.toSimpleItem(context),
       audioTracks: model.audioStreams
@@ -164,7 +165,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
               )
               .toList() ??
           [],
-      defaultSubtrack: model.mediaStreams?.defaultSubStreamIndex ?? 1,
+      defaultSubtrack: model.mediaStreams?.defaultSubStreamIndex ?? -1,
       subtitleTracks: model.subStreams
               ?.map(
                 (sub) => SubtitleTrack(

@@ -38,6 +38,24 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   bool refreshing = false;
+  final _firstLibraryFocus = FocusNode(debugLabel: 'First library');
+  bool _initialFocusRequested = false;
+
+  @override
+  void dispose() {
+    _firstLibraryFocus.dispose();
+    super.dispose();
+  }
+
+  void _focusFirstLibraryWhenReady() {
+    if (_initialFocusRequested || !FocusProvider.canAutoFocus(context)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _initialFocusRequested || !FocusProvider.canAutoFocus(context) ||
+          _firstLibraryFocus.context?.mounted != true) return;
+      _initialFocusRequested = true;
+      _firstLibraryFocus.requestFocus();
+    });
+  }
 
   Future<void> refresh() async {
     if (refreshing || ref.read(offlineStateProvider)) return;
@@ -62,6 +80,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       }
     });
     if (offline) return const OfflineLibrary();
+    if (views.isNotEmpty) _focusFirstLibraryWhenReady();
     final padding = AdaptiveLayout.adaptivePadding(context);
     final layout = ref.watch(liteLayoutProvider('collections'));
 
@@ -80,24 +99,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               sliver: SliverToBoxAdapter(
                 child: LiteBrowseHeader(
                   title: context.localized.library(views.length),
-                  actions: [
-                    const LiteLayoutButton(scope: 'collections'),
-                    IconButton(
-                      tooltip: context.localized.search,
-                      onPressed: () => context.pushRoute(LibrarySearchRoute()),
-                      icon: const Icon(IconsaxPlusLinear.search_normal_1),
-                    ),
-                    IconButton(
-                      tooltip: context.localized.forceRefresh,
-                      onPressed: refreshing ? null : refresh,
-                      icon: const Icon(IconsaxPlusLinear.refresh),
-                    ),
-                    IconButton(
-                      tooltip: context.localized.settings,
-                      onPressed: () => context.pushRoute(const SettingsRoute()),
-                      icon: const Icon(IconsaxPlusLinear.setting_3),
-                    ),
-                  ],
+                  actions: const [LiteLayoutButton(scope: 'collections')],
                 ),
               ),
             ),
@@ -129,7 +131,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               width: width,
                               child: Builder(
                                 builder: (tileContext) => FocusButton(
-                                  autoFocus: index == 0 && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                                  focusNode: index == 0 ? _firstLibraryFocus : null,
                                   onFocusChanged: (focused) {
                                     if (focused) tileContext.ensureVisible(alignment: 0.5);
                                   },

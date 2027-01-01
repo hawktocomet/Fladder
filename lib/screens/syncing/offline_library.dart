@@ -47,14 +47,9 @@ class OfflineLibrary extends ConsumerWidget {
             sliver: SliverToBoxAdapter(
               child: LiteBrowseHeader(
                 title: '${context.localized.offline} ${context.localized.library(1)}',
-                actions: [
-                  const LiteSortButton(scope: 'offline'),
-                  const LiteLayoutButton(scope: 'offline'),
-                  IconButton(
-                    tooltip: context.localized.forceRefresh,
-                    onPressed: reconnect,
-                    icon: const Icon(IconsaxPlusLinear.refresh),
-                  ),
+                actions: const [
+                  LiteSortButton(scope: 'offline'),
+                  LiteLayoutButton(scope: 'offline'),
                 ],
               ),
             ),
@@ -69,7 +64,7 @@ class OfflineLibrary extends ConsumerWidget {
               child: Center(
                 child: FilledButton(
                   onPressed: reconnect,
-                  child: Text(context.localized.forceRefresh),
+                  child: const Text('Try again'),
                 ),
               ),
             ),

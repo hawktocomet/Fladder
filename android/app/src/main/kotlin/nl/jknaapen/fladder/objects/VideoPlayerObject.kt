@@ -78,14 +78,10 @@ object VideoPlayerObject {
     val audioTracks = implementation.playbackData.map { it?.audioTracks ?: listOf() }
 
     val hasSubtracks: Flow<Boolean> =
-        combine(subtitleTracks, exoSubTracks.asStateFlow()) { sub, exo ->
-            sub.isNotEmpty() && exo.isNotEmpty()
-        }
+        exoSubTracks.map { it.isNotEmpty() }
 
     val hasAudioTracks: Flow<Boolean> =
-        combine(audioTracks, exoAudioTracks.asStateFlow()) { audio, exo ->
-            audio.isNotEmpty() && exo.isNotEmpty()
-        }
+        exoAudioTracks.map { it.isNotEmpty() }
 
     fun setPlaybackState(state: PlaybackState) {
         _currentState.value = state

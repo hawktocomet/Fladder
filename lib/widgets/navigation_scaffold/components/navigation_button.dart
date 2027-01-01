@@ -14,6 +14,7 @@ class NavigationButton extends ConsumerStatefulWidget {
   final bool navFocusNode;
   final bool horizontal;
   final bool expanded;
+  final bool compactRail;
   final Function()? onPressed;
   final Function()? onLongPress;
   final Function(TapDownDetails details)? onSecondaryTapDown;
@@ -29,6 +30,7 @@ class NavigationButton extends ConsumerStatefulWidget {
     this.navFocusNode = false,
     this.horizontal = false,
     this.expanded = false,
+    this.compactRail = false,
     this.onPressed,
     this.onLongPress,
     this.onSecondaryTapDown,
@@ -92,7 +94,34 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
             child: IconTheme(
               data: IconThemeData(color: foreGroundColor, size: 24),
               child: ExcludeFocusTraversal(
-                child: widget.horizontal
+                child: widget.compactRail
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        child: SizedBox(
+                          height: 44,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  widget.selected ? widget.selectedIcon : widget.icon,
+                                  if (widget.badge != null)
+                                    Transform.translate(offset: const Offset(8, -8), child: widget.badge),
+                                ],
+                              ),
+                              if (widget.label != null)
+                                Text(
+                                  widget.label!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: foreGroundColor),
+                                ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : widget.horizontal
                     ? Padding(
                         padding: widget.customIcon != null
                             ? EdgeInsetsGeometry.zero

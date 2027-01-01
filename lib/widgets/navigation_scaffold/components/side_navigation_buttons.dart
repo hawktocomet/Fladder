@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/shared/custom_tooltip.dart';
 
@@ -27,7 +26,7 @@ class SideNavigationButtons extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final expandedSideBar = ref.watch(clientSettingsProvider.select((value) => value.expandSideBar));
+    final expandedSideBar = shouldExpand;
     return Column(
       mainAxisAlignment: !largeBar ? MainAxisAlignment.center : MainAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -48,6 +47,7 @@ class SideNavigationButtons extends ConsumerWidget {
                 true,
                 shouldExpand,
                 navFocusNode: index == 0 && useOverflow,
+                compactRail: !shouldExpand,
               ),
             ),
           )

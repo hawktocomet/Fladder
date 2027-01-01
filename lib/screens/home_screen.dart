@@ -106,7 +106,7 @@ class HomeScreen extends ConsumerWidget {
     ];
     return NotificationManagerInitializer(
       child: GlobalHotkeys(
-        enabledHotkeys: GlobalHotKeys.values.where((key) => !offline || key != GlobalHotKeys.search).toSet(),
+        enabledHotkeys: GlobalHotKeys.values.where((key) => key != GlobalHotKeys.search && key != GlobalHotKeys.toggleSideBar).toSet(),
         child: HeroControllerScope(
           controller: HeroController(),
           child: AutoRouter(

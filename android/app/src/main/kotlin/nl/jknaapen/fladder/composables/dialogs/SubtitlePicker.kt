@@ -31,27 +31,35 @@ fun SubtitlePicker(
     onDismissRequest: () -> Unit,
 ) {
     val selectedIndex by VideoPlayerObject.currentSubtitleTrackIndex.collectAsState()
-    val subTitles by VideoPlayerObject.subtitleTracks.collectAsState(emptyList())
-    val internalSubTracks by VideoPlayerObject.exoSubTracks.collectAsState(emptyList())
+    val playbackData by VideoPlayerObject.implementation.playbackData.collectAsState()
+    val subTitles = playbackData?.subtitleTracks.orEmpty().filter { it.index >= 0L }
+    val internalSubTracks by VideoPlayerObject.exoSubTracks.collectAsState()
 
-    if (subTitles.isEmpty()) {
-        LaunchedEffect(Unit) { onDismissRequest() }
+    if (internalSubTracks.isEmpty()) {
+        TrackPickerEmpty("No subtitle tracks available", onDismissRequest)
         return
     }
 
-    val focusRequesters = remember(subTitles) {
-        subTitles.associateWith { FocusRequester() }
+    // External configurations follow streams embedded in the media source.
+    val orderedSubTitles = subTitles.filterNot { it.external } +
+        subTitles.filter { it.external && !it.url.isNullOrEmpty() }
+    val offFocus = remember { FocusRequester() }
+    val focusRequesters = remember(internalSubTracks) {
+        internalSubTracks.associateWith { FocusRequester() }
     }
 
     val listState = rememberLazyListState()
 
-    LaunchedEffect(selectedIndex, subTitles) {
-        val selectedSubIndex = subTitles.indexOfFirst { it.index == selectedIndex.toLong() }.coerceAtLeast(0)
-
-        if (selectedSubIndex in subTitles.indices) {
-            listState.scrollToItem(selectedSubIndex)
+    LaunchedEffect(selectedIndex, orderedSubTitles, internalSubTracks) {
+        val index = orderedSubTitles.indexOfFirst { it.index == selectedIndex.toLong() }
+        if (index !in internalSubTracks.indices) {
+            listState.scrollToItem(0)
             withFrameNanos { }
-            focusRequesters[subTitles[selectedSubIndex]]?.requestFocus()
+            runCatching { offFocus.requestFocus() }
+        } else {
+            listState.scrollToItem(index + 1)
+            withFrameNanos { }
+            runCatching { focusRequesters[internalSubTracks[index]]?.requestFocus() }
         }
     }
 
@@ -61,44 +69,32 @@ fun SubtitlePicker(
             .fillMaxWidth()
             .padding(vertical = 2.dp),
     ) {
-        subTitles.forEachIndexed { index, serverSub ->
-            val isOffTrack = index == 0
-            val selected = serverSub.index == selectedIndex.toLong()
-
+        item {
+            TrackButton(
+                modifier = Modifier.fillMaxWidth().focusRequester(offFocus),
+                selected = selectedIndex == -1,
+                onClick = {
+                    VideoPlayerObject.setSubtitleTrackIndex(-1)
+                    player.clearSubtitleTrack()
+                    onDismissRequest()
+                }
+            ) {
+                Translate(Localized::off) { Text(it) }
+            }
+        }
+        internalSubTracks.forEachIndexed { index, track ->
+            val serverSub = orderedSubTitles.elementAtOrNull(index)
             item {
                 TrackButton(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequesters[serverSub]!!),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequesters[track]!!),
+                    selected = serverSub?.index == selectedIndex.toLong(),
                     onClick = {
-                        if (isOffTrack) {
-                            VideoPlayerObject.setSubtitleTrackIndex(-1)
-                            player.clearSubtitleTrack()
-                            onDismissRequest()
-                        } else {
-                            val internalTrackIndex = index - 1
-
-                            val internalSubTrack =
-                                internalSubTracks.elementAtOrNull(internalTrackIndex)
-
-                            if (internalSubTrack != null) {
-                                VideoPlayerObject.setSubtitleTrackIndex(serverSub.index.toInt())
-                                player.setInternalSubtitleTrack(internalSubTrack)
-                                onDismissRequest()
-                            }
-                        }
+                        serverSub?.let { VideoPlayerObject.setSubtitleTrackIndex(it.index.toInt()) }
+                        player.setInternalSubtitleTrack(track)
+                        onDismissRequest()
                     },
-                    selected = selected,
                 ) {
-                    if (isOffTrack) {
-                        Translate(Localized::off) {
-                            Text(it)
-                        }
-                    } else {
-                        Text(
-                            text = serverSub.name,
-                        )
-                    }
+                    Text(serverSub?.name ?: track.label)
                 }
             }
         }
