@@ -69,3 +69,12 @@ Actual device validation is required before calling this a stable release.
 - Check the labeled Library, Favorites, Downloads and Settings navigation on both screens; no hamburger, global search shortcut, duplicate Settings or routine refresh icon. Loading and retry-on-error remain available, and offline reconnect is automatic.
 - Open a movie/show/episode; press Down to the overview or episode rows and Up back to the playback actions. Expand a long overview, scroll, and return without getting stranded. The artwork and essential play/download/watched controls remain. The touch Back button remains; type-specific item menu is removed from video detail headers.
 - Open Audio and Subtitles with controller A and touch; neither picker should flash open and dismiss. Navigate long lists, select an actual track, reopen and verify the selection, toggle subtitles Off and back on, and check audio/video stay enabled. Repeat for direct play, offline files, next/previous episode, and external subtitles where available. Native source guards supplement physical validation; they do not simulate playback.
+
+
+### Preview 13 release-candidate validation
+
+- Move through the labeled left rail: only the rounded blue focus outline should appear, not a second gray rectangular layer.
+- Open Specials (season zero) with one or more episodes; navigate Down to the first item, then Up to the controls in List, Grid and Compact layouts. Test a normal long season too, on both displays.
+- Stream an episode, watch or seek well into the middle, exit with B and immediately reopen it. Resume and restart should be offered according to the saved timestamp. Resume should seek to the checkpoint; restart should begin at zero. Repeat after closing and reopening the app.
+- Repeat with an already-downloaded episode with the server unreachable, including an individual episode whose parent metadata is not cached. Check position recovery after reconnect. Jellyfin's configured resume thresholds apply to streams; offline playback retains the existing 5%/90% thresholds for known runtimes.
+- Recheck previous/next, audio/subtitles, offline downloads, aspect ratio and in-place APK update before promoting to the first stable release.

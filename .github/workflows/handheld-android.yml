@@ -50,7 +50,7 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Handheld regression tests
-        run: flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart test/download_storage_test.dart test/handheld_system_bars_test.dart
+        run: flutter test test/handheld_focus_test.dart test/handheld_navigation_test.dart test/pip_manager_test.dart test/library_browse_test.dart test/offline_library_test.dart test/offline_download_button_test.dart test/download_storage_test.dart test/handheld_system_bars_test.dart test/playback_resume_test.dart
       - name: Set up Android command-line tools
         uses: android-actions/setup-android@v3
         with:
@@ -81,7 +81,7 @@ jobs:
       - name: Build ARM64 test APK
         run: |
           flutter build apk --release --flavor production --target-platform android-arm64 \
-            --build-name=0.12.1-lite.12 --build-number="${{ github.run_number }}"
+            --build-name=0.12.1-lite.13 --build-number="${{ github.run_number }}"
           mkdir -p artifacts
           cp build/app/outputs/flutter-apk/app-production-release.apk artifacts/Fladder-Lite-arm64.apk
       - name: Verify permanent APK signing certificate
@@ -126,9 +126,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create handheld-preview-12 \
+          gh release create handheld-preview-13 \
             --target "$GITHUB_SHA" \
-            --title "Fladder-Lite v0.12.1 — Handheld Preview 12" \
+            --title "Fladder-Lite v0.12.1 — Handheld Preview 13" \
             --prerelease \
-            --notes "Handheld polish: initial library focus even before controller detection, labeled navigation without the hamburger/search or duplicate Settings and refresh buttons, simple video details without the redundant item-type menu, and bidirectional detail scrolling. Native audio/subtitle picker menus now read current track state rather than dismissing during initial collection; use actual discovered tracks, maintain track choices, and avoid incorrect renderer disabling. Existing artwork, sorting, Favorites, offline downloads, and permanent signing preserved. Automated checks passed; physical Retroid navigation and track selection still require validation." \
+            --notes "Release candidate: a single rounded blue sidebar focus indicator, simpler season/episode scrolling with recovery when the detail scope initially has no focused control, and resume labels based on saved position rather than percentage. Native playback now reports duration and waits for the final checkpoint before refreshing details; offline progress preserves valid positions even when runtime is unknown. Existing artwork, controls, offline library and permanent signing are preserved. Retroid validation of Specials and online/offline episode resume is still required." \
             release-files/Fladder-Lite-arm64.apk release-files/SHA256SUMS release-files/SIGNING_CERT_SHA256

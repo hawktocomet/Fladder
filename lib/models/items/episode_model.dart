@@ -139,7 +139,7 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
   @override
   String playButtonLabel(AppLocalizations l10n) {
     final string = seasonEpisodeLabel(l10n).maxLength();
-    return progress != 0 ? l10n.resume(string) : l10n.play(string);
+    return userData.hasResumePosition ? l10n.resume(string) : l10n.play(string);
   }
 
   String seasonAnnotation(AppLocalizations l10n) => l10n.season(1)[0];
@@ -263,20 +263,20 @@ extension EpisodeListExtensions on List<EpisodeModel> {
     final episodes = where((e) => e.season > 0 && e.status == EpisodeStatus.available).toList();
     if (episodes.isEmpty) return null;
 
-    final lastProgressIndex = episodes.lastIndexWhere((e) => e.userData.progress != 0);
+    final lastProgressIndex = episodes.lastIndexWhere((e) => e.userData.hasResumePosition);
     final lastPlayedIndex = episodes.lastIndexWhere((e) => e.userData.played);
     final lastWatchedIndex = [lastProgressIndex, lastPlayedIndex].reduce((a, b) => a > b ? a : b);
 
     if (lastWatchedIndex >= 0) {
       final current = episodes[lastWatchedIndex];
-      if (!current.userData.played && current.userData.progress != 0) {
+      if (!current.userData.played && current.userData.hasResumePosition) {
         return current;
       }
 
       final nextIndex = lastWatchedIndex + 1;
       if (nextIndex < episodes.length) {
         final next = episodes[nextIndex];
-        if (!next.userData.played && next.userData.progress != 0) {
+        if (!next.userData.played && next.userData.hasResumePosition) {
           return next;
         }
 

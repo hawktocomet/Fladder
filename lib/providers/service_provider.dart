@@ -725,9 +725,13 @@ class JellyService {
     if (ref.read(incognitoProvider)) return Response(http.Response("", 200), null);
     final positionTicks = body?.positionTicks;
     if (positionTicks != null) {
-      ref
-          .read(syncProvider.notifier)
-          .updatePlaybackPosition(itemId: body?.itemId, position: Duration(milliseconds: positionTicks ~/ 10000));
+      try {
+        await ref.read(syncProvider.notifier).updatePlaybackPosition(
+          itemId: body?.itemId, position: Duration(milliseconds: positionTicks ~/ 10000),
+        );
+      } catch (e) {
+        log('Unable to update downloaded playback checkpoint: $e');
+      }
     }
     return api.sessionsPlayingStoppedPost(body: body);
   }

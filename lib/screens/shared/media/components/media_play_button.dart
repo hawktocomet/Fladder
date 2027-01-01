@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/book_model.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
@@ -29,8 +30,12 @@ class MediaPlayButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final progress = (item?.progress ?? 0) / 100.0;
-    final showRestart = progress != 0 && showRestartOption;
+    final hasResume = item is BookModel ? (item?.progress ?? 0) != 0 : item?.userData.hasResumePosition ?? false;
+    final runtime = item?.overview.runTime?.inMilliseconds ?? 0;
+    final progress = hasResume && item is! BookModel && runtime > 0
+        ? item!.userData.playBackPosition.inMilliseconds / runtime
+        : (item?.progress ?? 0) / 100.0;
+    final showRestart = hasResume && showRestartOption;
     final radius = BorderRadius.circular(16);
     final smallRadius = const Radius.circular(4);
     final theme = Theme.of(context);

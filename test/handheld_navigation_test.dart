@@ -15,6 +15,9 @@ import 'package:fladder/routes/library_browse_route.dart';
 import 'package:fladder/widgets/shared/focus_row.dart';
 import 'package:fladder/widgets/shared/detail_page_focus.dart';
 import 'package:fladder/widgets/shared/grid_focus_traveler.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
+import 'package:fladder/providers/lite_browse_preferences.dart';
+import 'package:fladder/screens/library/lite_season_episode_views.dart';
 
 Widget harness(Widget child) => ProviderScope(
   child: MaterialApp(
@@ -195,6 +198,119 @@ void main() {
     expect(playLabel.bottom, lessThanOrEqualTo(viewport.bottom));
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('navigation button uses only the rounded custom focus overlay', (tester) async {
+    await tester.pumpWidget(harness(NavigationButton(
+      label: 'Library',
+      selectedIcon: const Icon(Icons.video_library),
+      icon: const Icon(Icons.video_library_outlined),
+      selected: true,
+      compactRail: true,
+      onPressed: () {},
+    )));
+    final ink = tester.widget<InkWell>(find.byType(InkWell));
+    expect(ink.borderRadius, BorderRadius.circular(16));
+    expect(ink.overlayColor?.resolve({WidgetState.focused}), Colors.transparent);
+    expect(ink.overlayColor?.resolve({WidgetState.hovered}), Colors.transparent);
+    expect(ink.overlayColor?.resolve({WidgetState.pressed}), Colors.transparent);
+  });
+
+  testWidgets('detail scope recovers focus after asynchronous content loads', (tester) async {
+    final scroll = ScrollController();
+    final first = FocusNode(debugLabel: 'First');
+    addTearDown(() {
+      scroll.dispose();
+      first.dispose();
+    });
+    late StateSetter update;
+    var loaded = false;
+    await tester.pumpWidget(harness(DetailPageFocus(
+      controller: scroll,
+      child: SingleChildScrollView(
+        controller: scroll,
+        child: StatefulBuilder(builder: (context, setState) {
+          update = setState;
+          return loaded
+              ? TextButton(focusNode: first, onPressed: () {}, child: const Text('First'))
+              : const SizedBox(height: 80);
+        }),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    update(() => loaded = true);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(first.hasFocus, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final count in [1, 12]) {
+    testWidgets('first episode is visible and reachable in a $count-item detail list', (tester) async {
+      final header = FocusNode(debugLabel: 'Layout');
+      final nodes = List.generate(count, (i) => FocusNode(debugLabel: 'Episode $i'));
+      final scroll = ScrollController();
+      addTearDown(() {
+        header.dispose();
+        scroll.dispose();
+        for (final node in nodes) { node.dispose(); }
+      });
+      await tester.pumpWidget(harness(
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 300,
+            height: 220,
+            child: DetailPageFocus(
+              controller: scroll,
+              child: SingleChildScrollView(
+                controller: scroll,
+                child: Column(children: [
+                  TextButton(focusNode: header, onPressed: () {}, child: const Text('Layout')),
+                  const SizedBox(height: 220),
+                  LiteDetailGrid(
+                    layout: LiteLayout.list,
+                    tileWidth: 230,
+                    aspectRatio: 1.6,
+                    listExtent: 88,
+                    itemCount: count,
+                    itemKey: (index) => ValueKey(index),
+                    itemBuilder: (context, index) => TextButton(
+                      focusNode: nodes[index],
+                      onPressed: () {},
+                      child: Text('Episode $index'),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ));
+      expect(find.byType(Scrollable), findsOneWidget);
+      header.requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(nodes.first.hasFocus, isTrue);
+      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      final episode = tester.getRect(find.text('Episode 0'));
+      expect(episode.top, greaterThanOrEqualTo(viewport.top));
+      expect(episode.bottom, lessThanOrEqualTo(viewport.bottom));
+      if (count > 1) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(nodes[1].hasFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+        expect(nodes[0].hasFocus, isTrue);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(header.hasFocus, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets('library grid stays still for visible moves and scrolls by one row at its edge', (tester) async {
     final nodes = List.generate(24, (i) => FocusNode(debugLabel: 'poster $i'));

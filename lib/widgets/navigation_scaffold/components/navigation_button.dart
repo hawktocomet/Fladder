@@ -56,6 +56,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
               : Theme.of(context).colorScheme.primary
         : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45);
     final isFocused = onHover || hasFocus;
+    final radius = BorderRadius.circular(16);
 
     final backgroundColor = Theme.of(context).colorScheme.primary.withAlpha(
       widget.expanded && widget.selected
@@ -69,6 +70,10 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
       padding: EdgeInsets.symmetric(horizontal: widget.horizontal ? 6 : 0),
       child: InkWell(
         focusNode: widget.navFocusNode ? navBarNode : null,
+        borderRadius: radius,
+        // The animated shape is our only focus indicator; Material's
+        // separate rectangular focus/hover overlay obscures its blue outline.
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         onHover: (value) => setState(() => onHover = value),
         onFocusChange: (value) => setState(() => hasFocus = value),
         onTap: widget.onPressed,
@@ -80,7 +85,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
           padding: EdgeInsets.zero,
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: radius,
             border: Border.all(
               width: 3.0,
               strokeAlign: BorderSide.strokeAlignInside,

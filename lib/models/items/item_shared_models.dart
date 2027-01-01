@@ -65,8 +65,12 @@ class UserData with UserDataMappable {
 
   Duration get playBackPosition => Duration(milliseconds: playbackPositionTicks ~/ 10000);
 
+  bool get hasResumePosition => playbackPositionTicks > 0;
+
   // Returns null if unplayed with no progress
   static bool? isPlayed(Duration position, Duration totalDuration) {
+    // An unknown duration is not evidence that the video has ended.
+    if (totalDuration <= Duration.zero) return position > Duration.zero ? false : null;
     Duration startBuffer = totalDuration * 0.05;
     Duration endBuffer = totalDuration * 0.90;
 

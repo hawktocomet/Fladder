@@ -218,6 +218,8 @@ internal fun ExoPlayer(
     DisposableEffect(Unit) {
         VideoPlayerObject.implementation.init(exoPlayer)
         onDispose {
+            // Send the last real position before notifying Flutter to save it.
+            runCatching { updatePlaybackState() }
             videoHost.videoPlayerControls?.onStop(callback = {})
             VideoPlayerObject.implementation.playbackData.value = null
             VideoPlayerObject.tvGuide.value = null

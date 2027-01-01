@@ -73,6 +73,7 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
 
   bool initializedWrapper = false;
   bool _isStopped = false;
+  Future<void>? _pendingStop;
   bool _isNewPlayback = false;
   bool _isAudioQueueMode = false;
   bool _wakelockEnabled = false;
@@ -208,7 +209,13 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
     _previousPlayer = null;
   }
 
-  Future<void> openPlayer(BuildContext context) async => _player?.open(context);
+  Future<void> openPlayer(BuildContext context) async {
+    final player = _player;
+    await player?.open(context);
+    // Android can return the activity result before the async onStop callback
+    // has finished saving user data. Do not refresh the details page early.
+    if (player is NativePlayer) await stop();
+  }
 
   Future<void> _updatePositionWithRetry(PlaybackModel model, Duration position, bool isPlaying) async {
     try {
@@ -478,6 +485,18 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
 
   @override
   Future<void> stop({bool keepMediaSession = false}) async {
+    final pending = _pendingStop;
+    if (pending != null) return pending;
+    final stopping = _stopInternal(keepMediaSession: keepMediaSession);
+    _pendingStop = stopping;
+    try {
+      await stopping;
+    } finally {
+      _pendingStop = null;
+    }
+  }
+
+  Future<void> _stopInternal({required bool keepMediaSession}) async {
     if (_isStopped) return;
     _isStopped = true;
 
@@ -505,11 +524,10 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
     ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(state: VideoPlayerState.disposed));
     unawaited(_applyWakelock(false));
 
-    _player?.stop();
-    ref.read(windowTitleProvider.notifier).setPlayTitle(null);
-
     final position = _player?.lastState.position ?? Duration.zero;
     final totalDuration = _player?.lastState.duration;
+    _player?.stop();
+    ref.read(windowTitleProvider.notifier).setPlayTitle(null);
 
     ref.read(playBackModel.notifier).update((_) => null);
 
@@ -531,7 +549,11 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
 
     // Small delay so we don't post right after playback/progress update
     await Future.delayed(const Duration(seconds: 1));
-    await playbackModel.playbackStopped(position, totalDuration, ref);
+    try {
+      await playbackModel.playbackStopped(position, totalDuration, ref);
+    } catch (error, stackTrace) {
+      log('Failed to save playback stop: $error\n$stackTrace');
+    }
   }
 
   Future<void> playOrPause() async {

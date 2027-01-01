@@ -37,7 +37,12 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
 
   @override
   Future<void> loadVideo(String url, bool play, {Duration startPosition = Duration.zero}) async =>
-      player.open(url, play);
+      _load(url, play, startPosition);
+
+  Future<void> _load(String url, bool play, Duration startPosition) async {
+    lastState = PlayerState(position: startPosition);
+    await player.open(url, play);
+  }
 
   @override
   Future<StartResult> open(BuildContext newContext) async {
@@ -113,6 +118,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
     lastState = lastState.update(
       playing: state.playing,
       position: Duration(milliseconds: state.position),
+      duration: state.duration > 0 ? Duration(milliseconds: state.duration) : null,
       buffer: Duration(milliseconds: state.buffered),
       buffering: state.buffering,
     );

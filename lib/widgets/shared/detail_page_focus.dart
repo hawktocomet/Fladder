@@ -46,8 +46,8 @@ class _DetailPageFocusState extends State<DetailPageFocus> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
 
     final current = FocusManager.instance.primaryFocus;
-    final currentRect = current == null ? null : _rect(current);
-    if (currentRect != null) {
+    final currentRect = current == null || current is FocusScopeNode ? null : _rect(current);
+    {
       final candidates = <(FocusNode, Rect)>[];
       for (final candidate in _scope.traversalDescendants) {
         if (candidate == current || candidate is FocusScopeNode || !candidate.canRequestFocus || candidate.skipTraversal) {
@@ -55,6 +55,10 @@ class _DetailPageFocusState extends State<DetailPageFocus> {
         }
         final rect = _rect(candidate);
         if (rect == null) continue;
+        if (currentRect == null) {
+          candidates.add((candidate, rect));
+          continue;
+        }
         final delta = (rect.center.dy - currentRect.center.dy) * (down ? 1 : -1);
         // Different-height controls in a single action row are not a new row.
         if (delta > math.max(8.0, math.min(rect.height, currentRect.height) * 0.5)) {
@@ -62,6 +66,19 @@ class _DetailPageFocusState extends State<DetailPageFocus> {
         }
       }
       if (candidates.isNotEmpty) {
+        // The scope itself can own focus while details are still loading.
+        // Recover to the first actual control instead of scrolling forever.
+        if (currentRect == null) {
+          candidates.sort((a, b) {
+            final vertical = (down ? 1 : -1) * a.$2.top.compareTo(b.$2.top);
+            return vertical != 0 ? vertical : a.$2.left.compareTo(b.$2.left);
+          });
+          final target = candidates.first.$1;
+          target.requestFocus();
+          final targetContext = target.context;
+          if (targetContext != null) revealFocusedItem(targetContext);
+          return KeyEventResult.handled;
+        }
         final closestRow = candidates.map((entry) => (entry.$2.center.dy - currentRect.center.dy).abs())
             .reduce((a, b) => a < b ? a : b);
         final row = candidates.where((entry) => (entry.$2.center.dy - currentRect.center.dy).abs() <= closestRow + 12).toList();
@@ -92,13 +109,13 @@ class _DetailPageFocusState extends State<DetailPageFocus> {
   }
 
   @override
-  Widget build(BuildContext context) => FocusScope(
-    node: _scope,
-    autofocus: true,
-    child: Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onKeyEvent: _onKey,
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: _onKey,
+    child: FocusScope(
+      node: _scope,
+      autofocus: true,
       child: widget.child,
     ),
   );

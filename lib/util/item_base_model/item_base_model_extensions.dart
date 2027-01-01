@@ -289,7 +289,7 @@ extension ItemBaseModelExtensions on ItemBaseModel {
         ),
       ],
       if (!exclude.contains(ItemActions.playFromStart))
-        if ((userData.progress) > 0)
+        if (this is BookModel ? userData.progress > 0 : userData.hasResumePosition)
           ItemActionButton(
             icon: const Icon(IconsaxPlusLinear.refresh),
             action: (this is BookModel)

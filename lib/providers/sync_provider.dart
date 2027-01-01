@@ -561,9 +561,16 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   }
 
   Future<int> updateItem(SyncedItem item) async {
+    // Save a local checkpoint immediately when Jellyfin is unreachable.
+    if (ref.read(offlineStateProvider)) {
+      return _db.insertItem(item.copyWith(unSyncedData: true));
+    }
     SyncedItem syncedItem = item;
     try {
-      await ref.read(jellyApiProvider).userItemsItemIdUserDataPost(itemId: syncedItem.id, body: syncedItem.userData);
+      final response = await ref.read(jellyApiProvider).userItemsItemIdUserDataPost(
+        itemId: syncedItem.id, body: syncedItem.userData,
+      );
+      syncedItem = syncedItem.copyWith(unSyncedData: response?.isSuccessful != true);
     } catch (e) {
       log('Error updating item: ${syncedItem.id}');
       syncedItem = syncedItem.copyWith(unSyncedData: true);
@@ -853,13 +860,18 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     final item = syncedItem.itemModel;
     if (item == null) return;
 
-    final progress = position.inMilliseconds / (item.overview.runTime?.inMilliseconds ?? 0) * 100;
+    final runtime = item.overview.runTime ?? Duration.zero;
+    final isPlayed = UserData.isPlayed(position, runtime);
+    final progress = runtime > Duration.zero
+        ? (position.inMilliseconds / runtime.inMilliseconds * 100).clamp(0.0, 100.0).toDouble()
+        : 0.0;
 
     final updatedItem = syncedItem.copyWith(
-      userData: syncedItem.userData?.copyWith(
-        playbackPositionTicks: position.toRuntimeTicks,
-        progress: progress,
-        played: UserData.isPlayed(position, item.overview.runTime ?? Duration.zero),
+      userData: (syncedItem.userData ?? item.userData).copyWith(
+        playbackPositionTicks: isPlayed == false ? position.toRuntimeTicks : 0,
+        progress: isPlayed == false ? progress : 0.0,
+        played: isPlayed,
+        lastPlayed: DateTime.now().toUtc(),
       ),
     );
     await _db.insertItem(updatedItem);

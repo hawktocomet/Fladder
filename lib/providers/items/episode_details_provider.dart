@@ -79,7 +79,9 @@ class EpisodeDetailsProvider extends StateNotifier<EpisodeDetailModel> {
   Future<void> _tryToCreateOfflineState(ItemBaseModel item) async {
     final syncNotifier = ref.read(syncProvider.notifier);
     final episodeModel = (await syncNotifier.getSyncedItem(item.id))?.itemModel as EpisodeModel?;
-    if (episodeModel == null) return;
+    if (episodeModel == null || !mounted) return;
+    // An individually downloaded episode may have no cached parent show.
+    state = state.copyWith(episode: episodeModel);
     final seriesSyncedItem = await syncNotifier.getSyncedItem(episodeModel.parentBaseModel.id);
     if (seriesSyncedItem == null) return;
     final seriesModel = seriesSyncedItem.itemModel as SeriesModel?;

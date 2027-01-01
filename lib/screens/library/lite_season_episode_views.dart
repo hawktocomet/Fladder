@@ -33,17 +33,13 @@ class LiteSeasons extends ConsumerWidget {
         children: [
           LiteBrowseHeader(title: context.localized.season(seasons.length),
             actions: const [LiteLayoutButton(scope: 'seasons')]),
-          LayoutBuilder(builder: (context, constraints) {
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: layout.columns(constraints.maxWidth, tileWidth: 145),
-                mainAxisSpacing: 10, crossAxisSpacing: 10,
-                childAspectRatio: 0.65,
-                mainAxisExtent: layout == LiteLayout.list ? 94 : null,
-              ),
+          LiteDetailGrid(
+              layout: layout,
+              tileWidth: 145,
+              aspectRatio: 0.65,
+              listExtent: 94,
               itemCount: seasons.length,
+              itemKey: (index) => ValueKey(seasons[index].id),
               itemBuilder: (context, index) {
                 final season = seasons[index];
                 if (layout != LiteLayout.list) {
@@ -82,8 +78,7 @@ class LiteSeasons extends ConsumerWidget {
                   ]),
                 );
               },
-            );
-          }),
+          ),
         ],
       ),
     );
@@ -105,17 +100,13 @@ class LiteEpisodes extends ConsumerWidget {
         children: [
           LiteBrowseHeader(title: context.localized.episode(episodes.length),
             actions: const [LiteLayoutButton(scope: 'episodes')]),
-          LayoutBuilder(builder: (context, constraints) {
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: layout.columns(constraints.maxWidth, tileWidth: 230),
-                mainAxisSpacing: 10, crossAxisSpacing: 10,
-                childAspectRatio: 1.6,
-                mainAxisExtent: layout == LiteLayout.list ? 88 : null,
-              ),
+          LiteDetailGrid(
+              layout: layout,
+              tileWidth: 230,
+              aspectRatio: 1.6,
+              listExtent: 88,
               itemCount: episodes.length,
+              itemKey: (index) => ValueKey(episodes[index].id),
               itemBuilder: (context, index) {
                 final episode = episodes[index];
                 Future<void> open() async {
@@ -173,10 +164,50 @@ class LiteEpisodes extends ConsumerWidget {
                   ]),
                 );
               },
-            );
-          }),
+          ),
         ],
       ),
     );
   }
+}
+
+/// DetailScaffold owns the vertical scroll position. A second, shrink-wrapped
+/// Scrollable can swallow the reveal of a first (or only) special episode.
+class LiteDetailGrid extends StatelessWidget {
+  const LiteDetailGrid({
+    required this.layout,
+    required this.tileWidth,
+    required this.aspectRatio,
+    required this.listExtent,
+    required this.itemCount,
+    required this.itemKey,
+    required this.itemBuilder,
+    super.key,
+  });
+
+  final LiteLayout layout;
+  final double tileWidth;
+  final double aspectRatio;
+  final double listExtent;
+  final int itemCount;
+  final Key Function(int) itemKey;
+  final Widget Function(BuildContext, int) itemBuilder;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = 10.0;
+      final columns = layout.columns(constraints.maxWidth, tileWidth: tileWidth);
+      final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+      final height = layout == LiteLayout.list ? listExtent : width / aspectRatio;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (var i = 0; i < itemCount; i++)
+            SizedBox(key: itemKey(i), width: width, height: height, child: itemBuilder(context, i)),
+        ],
+      );
+    },
+  );
 }
