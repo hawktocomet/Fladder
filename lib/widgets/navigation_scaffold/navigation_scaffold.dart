@@ -9,6 +9,7 @@ import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
+import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
@@ -63,9 +64,6 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         ref.read(viewsProvider.notifier).fetchViews();
         ref.read(userProvider.notifier).refreshLibraryAccount();
       }
-      context.router.addListener(() {
-        _key.currentState?.closeDrawer();
-      });
     });
   }
 
