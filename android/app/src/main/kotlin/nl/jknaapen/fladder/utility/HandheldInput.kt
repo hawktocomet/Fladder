@@ -19,6 +19,7 @@ class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
     private var downTime = 0L
     private var deviceId = 0
     private var repeats = 0
+    private val heldTriggerAxes = mutableMapOf<Pair<Int, Int>, Long>()
     private val lastDirectionDown = mutableMapOf<Pair<Int, Int>, Long>()
 
     /** Keep taps immediate, but do not let a hardware key-repeat burst outrun
@@ -45,7 +46,8 @@ class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
             KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1,
+            KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2
         )
     }
 
@@ -72,9 +74,17 @@ class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
         )
     }
 
-    fun handleMotion(event: MotionEvent): Boolean {
+    fun handleMotion(event: MotionEvent, playback: Boolean = false): Boolean {
         if (event.action != MotionEvent.ACTION_MOVE ||
             !event.isFromSource(InputDevice.SOURCE_JOYSTICK)) return false
+
+        val triggerHandled = if (playback) {
+            val left = handleTriggerAxis(event, KeyEvent.KEYCODE_BUTTON_L2,
+                MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
+            val right = handleTriggerAxis(event, KeyEvent.KEYCODE_BUTTON_R2,
+                MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)
+            left || right
+        } else false
 
         val x = event.getAxisValue(MotionEvent.AXIS_X)
         val y = event.getAxisValue(MotionEvent.AXIS_Y)
@@ -90,7 +100,7 @@ class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
             else -> if (y > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
         }
         if (next != activeKey || event.deviceId != deviceId) {
-            cancel()
+            cancelStick()
             if (next != KeyEvent.KEYCODE_UNKNOWN) {
                 deviceId = event.deviceId
                 activeKey = next
@@ -99,11 +109,45 @@ class HandheldInput(private val dispatch: (KeyEvent) -> Boolean) {
                 handler.postDelayed(repeat, 400)
             }
         }
-        // Only consume left-stick navigation. Other axes remain available to the framework.
-        return next != KeyEvent.KEYCODE_UNKNOWN
+        // Other axes remain available to the framework.
+        return triggerHandled || next != KeyEvent.KEYCODE_UNKNOWN
+    }
+
+    // Some Android controllers expose triggers as motion axes rather than keys.
+    // Prefer genuine keys on devices advertising them; otherwise synthesize one
+    // key press per threshold crossing, with hysteresis and no hold repeats.
+    private fun handleTriggerAxis(event: MotionEvent, key: Int, axis: Int, alternate: Int): Boolean {
+        if (event.device?.hasKeys(key)?.firstOrNull() == true) return false
+        val identity = event.deviceId to key
+        val heldAt = heldTriggerAxes[identity]
+        val value = maxOf(event.getAxisValue(axis), event.getAxisValue(alternate))
+        if (heldAt == null && value >= 0.65f) {
+            val now = SystemClock.uptimeMillis()
+            heldTriggerAxes[identity] = now
+            dispatch(KeyEvent(now, now, KeyEvent.ACTION_DOWN, key, 0,
+                0, event.deviceId, 0, 0, InputDevice.SOURCE_GAMEPAD))
+            return true
+        }
+        if (heldAt != null && value <= 0.35f) {
+            heldTriggerAxes.remove(identity)
+            dispatch(KeyEvent(heldAt, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, key, 0,
+                0, event.deviceId, 0, 0, InputDevice.SOURCE_GAMEPAD))
+            return true
+        }
+        return heldAt != null
     }
 
     fun cancel() {
+        cancelStick()
+        val now = SystemClock.uptimeMillis()
+        heldTriggerAxes.forEach { (identity, heldAt) ->
+            dispatch(KeyEvent(heldAt, now, KeyEvent.ACTION_UP, identity.second, 0,
+                0, identity.first, 0, 0, InputDevice.SOURCE_GAMEPAD))
+        }
+        heldTriggerAxes.clear()
+    }
+
+    private fun cancelStick() {
         handler.removeCallbacks(repeat)
         if (activeKey != KeyEvent.KEYCODE_UNKNOWN) send(KeyEvent.ACTION_UP, 0)
         activeKey = KeyEvent.KEYCODE_UNKNOWN

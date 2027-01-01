@@ -84,6 +84,7 @@ class _FladderApp extends ConsumerWidget {
         light: lightTheme,
         dark: darkTheme,
         child: MaterialApp.router(
+          title: 'Fladder-Lite',
           theme: lightTheme,
           scrollBehavior: scrollBehaviour.copyWith(
             dragDevices: {

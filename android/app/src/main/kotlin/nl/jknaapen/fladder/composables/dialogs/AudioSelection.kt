@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -33,7 +34,10 @@ fun AudioPicker(
     val audioTracks by VideoPlayerObject.audioTracks.collectAsState(emptyList())
     val internalAudioTracks by VideoPlayerObject.exoAudioTracks.collectAsState(emptyList())
 
-    if (internalAudioTracks.isEmpty()) return
+    if (internalAudioTracks.isEmpty()) {
+        LaunchedEffect(Unit) { onDismissRequest() }
+        return
+    }
 
     val focusOffTrack = remember { FocusRequester() }
     val focusRequesters = remember(internalAudioTracks) {
@@ -44,13 +48,17 @@ fun AudioPicker(
 
     LaunchedEffect(selectedIndex, audioTracks, internalAudioTracks) {
         if (selectedIndex == -1) {
+            listState.scrollToItem(0)
+            withFrameNanos { }
             focusOffTrack.requestFocus()
             return@LaunchedEffect
         }
 
         val serverTrackIndex = audioTracks.indexOfFirst { it.index == selectedIndex.toLong() }
 
-        if (serverTrackIndex <= 0) {
+        if (serverTrackIndex <= 0 || serverTrackIndex - 1 !in internalAudioTracks.indices) {
+            listState.scrollToItem(0)
+            withFrameNanos { }
             focusOffTrack.requestFocus()
             return@LaunchedEffect
         }
@@ -59,54 +67,52 @@ fun AudioPicker(
         val lazyColumnIndex = internalIndex + 1
 
         listState.scrollToItem(lazyColumnIndex)
+        withFrameNanos { }
         focusRequesters[internalAudioTracks[internalIndex]]?.requestFocus()
     }
 
-    CustomModalBottomSheet(
-        onDismissRequest,
-        maxWidth = 600.dp,
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
     ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 16.dp),
-        ) {
+        item {
+            val selectedOff = selectedIndex == -1
+            TrackButton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusOffTrack),
+                onClick = {
+                    VideoPlayerObject.setAudioTrackIndex(-1)
+                    player.clearAudioTrack()
+                    onDismissRequest()
+                },
+                selected = selectedOff
+            ) {
+                Translate(Localized::off) {
+                    Text(it)
+                }
+            }
+        }
+
+        internalAudioTracks.forEachIndexed { index, track ->
+            val serverTrack = audioTracks.elementAtOrNull(index + 1)
+            val selected = serverTrack?.index?.toInt() == selectedIndex
+
             item {
-                val selectedOff = selectedIndex == -1
                 TrackButton(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusOffTrack),
+                        .focusRequester(focusRequesters[track]!!),
                     onClick = {
-                        VideoPlayerObject.setAudioTrackIndex(-1)
-                        player.clearAudioTrack()
+                        serverTrack?.index?.let { VideoPlayerObject.setAudioTrackIndex(it.toInt()) }
+                        player.setInternalAudioTrack(track)
+                        onDismissRequest()
                     },
-                    selected = selectedOff
+                    selected = selected
                 ) {
-                    Translate(Localized::off) {
-                        Text(it)
-                    }
-                }
-            }
-
-            internalAudioTracks.forEachIndexed { index, track ->
-                val serverTrack = audioTracks.elementAtOrNull(index + 1)
-                val selected = serverTrack?.index?.toInt() == selectedIndex
-
-                item {
-                    TrackButton(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequesters[track]!!),
-                        onClick = {
-                            serverTrack?.index?.let { VideoPlayerObject.setAudioTrackIndex(it.toInt()) }
-                            player.setInternalAudioTrack(track)
-                        },
-                        selected = selected
-                    ) {
-                        Text(serverTrack?.name ?: "")
-                    }
+                    Text(serverTrack?.name ?: "Audio track ${index + 1}")
                 }
             }
         }

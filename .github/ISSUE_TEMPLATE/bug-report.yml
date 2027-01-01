@@ -1,72 +1,44 @@
-name: "🐛 Bug Report"
-description: Create a new ticket for a bug.
-title: "<TITLE>"
-type: "Bug"
+name: Bug report
+description: Report a reproducible problem in Fladder-Lite.
+title: "[Bug]: "
 body:
-  - type: textarea
-    id: description
+  - type: input
+    id: device
     attributes:
-      label: "Description"
-      description: Please enter an explicit description of your issue
-      placeholder: Short and explicit description of your incident...
+      label: Android device and controller
+      placeholder: Retroid Pocket Duo Lite, built-in gamepad
     validations:
       required: true
-  - type: textarea
-    id: reprod
+  - type: input
+    id: versions
     attributes:
-      label: "Reproduction steps"
-      description: Please provide clear steps to reproduce the bug
-      placeholder: |
-        1. Go to '...'
-        2. Click on '....'
-        3. Scroll down to '....'
-        4. See error
-      render: bash
+      label: Fladder-Lite, Android and Jellyfin versions
+      description: Find the app version in Settings → Fladder-Lite releases.
     validations:
       required: true
-  - type: textarea
-    id: screenshot
-    attributes:
-      label: "Screenshots"
-      description: If applicable, add screenshots to help explain your problem.
-      placeholder: "Drag and drop screenshots here, or paste image URLs using ![description](image-url)"
-    validations:
-      required: false
-  - type: textarea
-    id: logs
-    attributes:
-      label: "Logs"
-      description: Please copy and paste any relevant log output. This will be automatically formatted into code, so no need for backticks.
-      render: bash
-    validations:
-      required: false
   - type: dropdown
-    id: platform
+    id: playback
     attributes:
-      label: "Platform"
-      description: What platform(s) do you see the problem on?
-      multiple: true
+      label: Where does it happen?
       options:
-        - Android
-        - Android TV
-        - iOS
-        - Linux
-        - Windows
-        - macOS
-        - Web
+        - Library or navigation
+        - Online playback
+        - Offline playback
+        - Downloads or storage
+        - Login / connection
+        - Install / update
+        - Other
     validations:
       required: true
-  - type: input
-    id: version
+  - type: textarea
+    id: steps
     attributes:
-      label: App Version
-      description: What version of Fladder are you using?
-      placeholder: e.g. v0.7.0 (267)
-  - type: input
-    id: server
-    attributes:
-      label: Jellyfin server
-      description: What is your Jellyfin setup
-      placeholder: e.g. 10.11.2 on docker,windows,macos
+      label: Reproduction steps, expected and actual behavior
+      description: Specify whether you used touch, controller or both, and which display.
     validations:
       required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Optional screenshots or redacted logs
+      description: Remove passwords, access tokens, server URLs and personal information before posting.

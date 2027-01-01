@@ -29,7 +29,7 @@ class AuthService {
               context.localized.authenticateWithBiometrics("(${user.name} - ${user.credentials.serverName})"),
           authMessages: <AuthMessages>[
             AndroidAuthMessages(
-              signInTitle: 'Fladder',
+              signInTitle: 'Fladder-Lite',
               signInHint: context.localized.scanBiometricHint,
             ),
             IOSAuthMessages(

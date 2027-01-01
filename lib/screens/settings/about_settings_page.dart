@@ -26,8 +26,8 @@ class _Socials {
 
 final socials = [
   _Socials(
-    'Github',
-    'https://github.com/DonutWare/Fladder',
+    'Fladder-Lite',
+    'https://github.com/hawktocomet/Fladder',
     FontAwesomeIcons.githubAlt.data,
   ),
   const _Socials(

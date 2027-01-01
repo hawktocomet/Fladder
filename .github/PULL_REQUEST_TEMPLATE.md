@@ -1,30 +1,12 @@
-## Pull Request Description
+## Change
 
-<!--- Please describe what was changed -->
+What problem does this solve? Link related issues.
 
-## Issue Being Fixed
+## Verification
 
-<!-- Please describe the problem that is being fixed and, if applicable, reference a GitHub issue -->
+- [ ] Relevant automated tests pass
+- [ ] Android handheld control/touch behavior checked, if affected
+- [ ] Offline downloads and in-place upgrades remain safe, if affected
+- [ ] No unnecessary settings or dependencies added
 
-Resolves #issue-number
-
-## Screenshots / Recordings
-
-<!-- This section is optional but highly recommended to show off your changes! -->
-
-## Tested On
-
-<!-- Please check all platforms you have tested this PR on -->
-
-- [ ] Android
-- [ ] Android TV
-- [ ] iOS
-- [ ] Linux
-- [ ] Windows
-- [ ] macOS
-- [ ] Web
-
-## Checklist
-
-- [ ] If a new package was added, did you ensure it works for all supported platforms? Is the package well maintained
-- [ ] Check that any changes are related to the issue at hand.
+Device, Android version, Jellyfin version, and any outstanding limitations:

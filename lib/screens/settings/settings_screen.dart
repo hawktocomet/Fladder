@@ -14,6 +14,8 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
 import 'package:fladder/screens/shared/input_fields.dart';
+import 'package:fladder/screens/shared/media/external_urls.dart';
+import 'package:fladder/util/application_info.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/download_storage.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -28,6 +30,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(userProvider);
+    final app = ref.watch(applicationInfoProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(context.localized.settings),
@@ -88,6 +91,13 @@ class SettingsScreen extends ConsumerWidget {
                 await ref.read(userProvider.notifier).logoutUser();
                 if (context.mounted) context.router.root.replaceAll([LoginRoute()]);
               },
+            ),
+            SettingsListTile(
+              label: const Text('Fladder-Lite releases'),
+              subLabel: Text('${app.version} • Build ${app.buildNumber}'),
+              icon: IconsaxPlusLinear.global,
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => launchUrl(context, 'https://github.com/hawktocomet/Fladder/releases'),
             ),
           ],
         ),

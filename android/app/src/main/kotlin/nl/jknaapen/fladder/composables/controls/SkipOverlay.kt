@@ -46,6 +46,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 internal fun BoxScope.SegmentSkipOverlay(
     modifier: Modifier = Modifier,
+    showPrompt: Boolean = true,
 ) {
     val isAndroidTV = leanBackEnabled(LocalContext.current)
     val focusRequester = remember { FocusRequester() }
@@ -85,16 +86,8 @@ internal fun BoxScope.SegmentSkipOverlay(
         }
     }
 
-    LaunchedEffect(activeSegment) {
-        if (activeSegment != null) {
-            focusRequester.captureFocus()
-        }
-    }
-
-    RoundedCornerShape(8.dp)
-
     AnimatedVisibility(
-        activeSegment != null && skip == SegmentSkip.ASK,
+        showPrompt && activeSegment != null && skip == SegmentSkip.ASK,
         modifier = Modifier
             .align(alignment = Alignment.CenterEnd)
             .padding(16.dp)

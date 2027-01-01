@@ -46,7 +46,7 @@ class VideoPlayerActivity : ComponentActivity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
-        handheldInput.handleMotion(event) || super.dispatchGenericMotionEvent(event)
+        handheldInput.handleMotion(event, playback = true) || super.dispatchGenericMotionEvent(event)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         if (!hasFocus) handheldInput.cancel()

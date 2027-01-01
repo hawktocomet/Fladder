@@ -253,12 +253,8 @@ internal fun StandardProgressBar(
     val position by VideoPlayerObject.position.collectAsState(0L)
     val duration by VideoPlayerObject.duration.collectAsState(0L)
 
-    val endTimeString by VideoPlayerObject.endTime.collectAsState(null)
-
     var tempPosition by remember { mutableLongStateOf(position) }
     var scrubbingTimeLine by remember { mutableStateOf(false) }
-
-    val playableData by VideoPlayerObject.implementation.playbackData.collectAsState(null)
 
     val currentPosition by remember {
         derivedStateOf {
@@ -284,35 +280,6 @@ internal fun StandardProgressBar(
                 currentPosition = tempPosition.milliseconds,
                 trickPlayModel = playbackData?.trickPlayModel
             )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Translate({ Localized.endsAt(endTimeString ?: "", it) }, endTimeString) { translation ->
-                val progressBarTopLabel = listOf(
-                    playableData?.currentItem?.subTitle,
-                    translation,
-                )
-
-                val label = progressBarTopLabel.filterNot { it.isNullOrBlank() }
-                    .joinToString(separator = " - ")
-                if (label.isNotBlank()) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            VideoLabel(playableData?.mediaInfo?.playbackType?.name?.capitalize)
-            VideoLabel(playableData?.mediaInfo?.videoInformation)
-        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(
                 12.dp,

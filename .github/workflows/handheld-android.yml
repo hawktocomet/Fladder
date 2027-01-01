@@ -1,4 +1,4 @@
-name: Fladder Lite Android
+name: Fladder-Lite Android
 
 on:
   push:
@@ -79,7 +79,7 @@ jobs:
       - name: Build ARM64 test APK
         run: |
           flutter build apk --release --flavor production --target-platform android-arm64 \
-            --build-name=0.12.1-lite.9 --build-number="${{ github.run_number }}"
+            --build-name=0.12.1-lite.10 --build-number="${{ github.run_number }}"
           mkdir -p artifacts
           cp build/app/outputs/flutter-apk/app-production-release.apk artifacts/Fladder-Lite-arm64.apk
       - name: Verify permanent APK signing certificate
@@ -124,9 +124,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create handheld-preview-9 \
+          gh release create handheld-preview-10 \
             --target "$GITHUB_SHA" \
-            --title "Fladder Lite v0.12.1 — Handheld Preview 9" \
+            --title "Fladder-Lite v0.12.1 — Handheld Preview 10" \
             --prerelease \
-            --notes "Preview 8 plus removal of Android's duplicate full-window controller focus highlight in the Android 12+ light and dark Flutter activity themes. Individual poster and button focus indicators, status bar hiding, and the offline library are unchanged. Signed with the same permanent release key. Automated tests and signing verification passed; physical Retroid confirmation remains required." \
+            --notes "Streamlined native playback overlay: direct Audio, Subtitles and Aspect pickers, A to reveal/select, B to close/hide/exit, Start for immediate play/pause, L1/R1 seek, L2/R2 previous/next queue item when available. Added concise controller hints, Fladder-Lite branding, release link in Settings and public documentation. X/Y have no playback shortcuts. Permanent signing and offline download storage unchanged. Automated checks and certificate verification passed; physical player validation remains required." \
             release-files/Fladder-Lite-arm64.apk release-files/SHA256SUMS release-files/SIGNING_CERT_SHA256
